@@ -26,6 +26,7 @@ skill_summaries:
   create-fde-deck: "Write or review evidence-labelled field-engineering decks: discovery, architecture, pilot readout."
   skillsmith: Make a skill from the repo, then keep it only if it beats the same model without it.
   skill-search: Find a skill for a job across loaded, rarely used, retired and external skills.
+  unslop: Make a repo lean after agent-written code, swapping hand-rolled parts for frameworks and libraries first.
 
 
 # Skills tidy never shelves (bin/skills moves skills idle for 30 days to rarely-used/).
@@ -239,7 +240,7 @@ categories:
   - key: skill-building
     title: Skill building
     blurb: Making, testing and improving the skills themselves.
-    skills: [skill-search, skillsmith, feedback-loop, repo-cleanup]
+    skills: [skill-search, skillsmith, feedback-loop, repo-cleanup, unslop]
     links:
       - repo: anthropics/skills
         note: The official reference set and the Agent Skills spec.

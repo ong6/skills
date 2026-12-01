@@ -1,0 +1,7 @@
+interface:
+  display_name: "Unslop"
+  short_description: "Make a repo lean after agent-written code: frameworks and libraries first, then dead code, UI, tests, skills"
+  default_prompt: "Use $unslop to make this repository lean without changing what it does."
+
+policy:
+  allow_implicit_invocation: false
