@@ -1119,5 +1119,63 @@ class FindTests(Sandbox):
         self.assertFalse(cli.term_hits("ui", "build the suite"))
 
 
+class AntigravitySkillsManifestTests(Sandbox):
+    def test_project_and_user_scope_sync_preserve_foreign_and_unlink(self):
+        self.write_machines({"root": self.root, "private": True, "scope": "project"})
+        proj_manifest = os.path.join(self.store, ".agents", "skills.json")
+        home_manifest = os.path.join(self.home, ".gemini", "config", "skills.json")
+        # Seed a foreign entry in both manifests to verify it is preserved.
+        foreign = {"path": "/opt/team-skills"}
+        write(proj_manifest, json.dumps({"entries": [foreign]}) + "\n")
+        write(home_manifest, json.dumps({"entries": [foreign]}) + "\n")
+
+        r = self.up()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(proj_manifest) as fh:
+            data = json.load(fh)
+        self.assertEqual(data["entries"][0], foreign)
+        by_path = {e["path"]: e["include_only"] for e in data["entries"][1:]}
+        self.assertEqual(
+            by_path,
+            {
+                os.path.join(self.public, "skills"): [
+                    "feedback-loop", "system-diagram", "web-extract", "youtube-transcript"
+                ],
+                os.path.join(self.private, "skills"): ["cv", "handoff", "where-to-shop"],
+            },
+        )
+        # Project scope adds /.agents/skills.json to .git/info/exclude and keeps home clean of owned entries.
+        with open(os.path.join(self.store, ".git", "info", "exclude")) as fh:
+            self.assertIn("/.agents/skills.json", fh.read())
+        with open(home_manifest) as fh:
+            self.assertEqual(json.load(fh)["entries"], [foreign])
+        doc = self.cli("doctor", "--repo", self.store, "--machines", self.machines)
+        self.assertEqual(doc.returncode, 0, doc.stdout)
+
+        # Switching to user scope moves owned entries to ~/.gemini/config/skills.json and cleans project manifest.
+        self.write_machines({"root": self.root, "private": True, "scope": "user"})
+        r = self.up()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(home_manifest) as fh:
+            home_data = json.load(fh)
+        self.assertEqual(home_data["entries"][0], foreign)
+        self.assertEqual(len(home_data["entries"]), 3)
+        with open(proj_manifest) as fh:
+            self.assertEqual(json.load(fh)["entries"], [foreign])
+        doc = self.cli("doctor", "--repo", self.store, "--machines", self.machines)
+        self.assertEqual(doc.returncode, 0, doc.stdout)
+
+        # Unlink removes owned entries while preserving foreign entries; if no foreign entries remain, file is removed.
+        self.cli("unlink", "--repo", self.store, "--machines", self.machines)
+        with open(home_manifest) as fh:
+            self.assertEqual(json.load(fh)["entries"], [foreign])
+        os.unlink(proj_manifest)
+        self.write_machines({"root": self.root, "private": False, "scope": "project"})
+        self.up()
+        self.assertTrue(os.path.isfile(proj_manifest))
+        self.cli("unlink", "--repo", self.store, "--machines", self.machines)
+        self.assertFalse(os.path.exists(proj_manifest))
+
+
 if __name__ == "__main__":
     unittest.main()

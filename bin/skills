@@ -66,6 +66,7 @@ DEFAULT_ROOT = "~/Sideproject"  # public-guard: allow
 PUBLIC_URL = "https://github.com/ong6/skills.git"
 PRIVATE_URLS = ("https://github.com/ong6/skills-private.git", "git@github.com:ong6/skills-private.git")
 LINK_SUBDIRS = (".claude/skills", ".agents/skills")
+AGY_SKILLS_RELPATH = ".agents/skills.json"
 CORE = "skills"
 SHELF = "rarely-used"
 TIERS = (CORE, SHELF)
@@ -359,6 +360,10 @@ class Context(object):
         # A repo at $HOME would make a project link dir equal a home dir; never guard it away.
         repo_real = set(os.path.realpath(d) for d in self.repo_dirs)
         self.guard_home_dirs = [d for d in self.home_dirs if os.path.realpath(d) not in repo_real]
+        self.agy_home_manifest = os.path.join(home(), ".gemini", "config", "skills.json")
+        self.agy_repo_manifests = [os.path.join(r, AGY_SKILLS_RELPATH) for r in self.live_repos]
+        agy_repo_real = set(os.path.realpath(p) for p in self.agy_repo_manifests)
+        self.guard_agy_home = os.path.realpath(self.agy_home_manifest) not in agy_repo_real
 
     @property
     def where(self):
@@ -634,12 +639,14 @@ class LinkResult(object):
     def __init__(self):
         self.added, self.replaced, self.removed = [], [], []
         self.stubs_added, self.stubs_removed = [], []
+        self.manifests_changed = []
         self.conflicts, self.unwritable = [], []
         self.linked = {}  # link dir -> names linked or stubbed there
 
     @property
     def changed(self):
-        return bool(self.added or self.replaced or self.removed or self.stubs_added or self.stubs_removed)
+        return bool(self.added or self.replaced or self.removed or self.stubs_added
+                    or self.stubs_removed or self.manifests_changed)
 
 
 # ----------------------------------------------------------------------------------------- stubs
@@ -832,21 +839,106 @@ def write_exclude(repo, entries):
         pass
 
 
+def _agy_skills_entries(plan):
+    """Antigravity skills.json `entries` pointing directly at enabled core skill checkouts.
+
+    Antigravity does not follow symlinks escaping the workspace inside `.agents/skills/`,
+    and user-scope discovery reads `~/.gemini/config/skills.json` rather than `~/.agents/skills/`.
+    """
+    grouped = {}
+    for name, target in sorted(plan.selected.items()):
+        parent = os.path.dirname(os.path.normpath(target))
+        grouped.setdefault(parent, []).append(name)
+    return [{"path": parent, "include_only": sorted(names)} for parent, names in sorted(grouped.items())]
+
+
+def _agy_entry_owned(entry, owner):
+    return isinstance(entry, dict) and isinstance(entry.get("path"), str) and owner.inside(expand(entry["path"]))
+
+
+def _sync_agy_skills_json(path, desired, owner, result=None, create=True, apply=True):
+    """Sync our checkout entries in an Antigravity skills.json, preserving any foreign entries.
+
+    Returns (changed, unwritable).
+    """
+    exists = os.path.isfile(path)
+    data = {}
+    if exists:
+        try:
+            with open(path, encoding="utf-8") as fh:
+                raw = fh.read().strip()
+            parsed = json.loads(raw) if raw else {}
+            if not isinstance(parsed, dict):
+                return False, False
+            data = parsed
+        except (OSError, ValueError):
+            return False, False
+    existing_entries = data.get("entries") if isinstance(data.get("entries"), list) else []
+    owned = [e for e in existing_entries if _agy_entry_owned(e, owner)]
+    preserved = [e for e in existing_entries if not _agy_entry_owned(e, owner)]
+    new_entries = preserved + list(desired)
+    new_data = dict(data)
+    if new_entries:
+        new_data["entries"] = new_entries
+    else:
+        new_data.pop("entries", None)
+
+    if not new_entries and not new_data:
+        if not exists or (not owned and data):
+            return False, False
+        if apply:
+            try:
+                os.unlink(path)
+                if result is not None:
+                    result.manifests_changed.append(path)
+            except OSError:
+                if result is not None:
+                    result.unwritable.append(path)
+                return False, True
+        return True, False
+
+    if not exists:
+        if not desired or not create:
+            return False, False
+    elif owned == list(desired):
+        return False, False
+
+    if apply:
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(new_data, indent=2) + "\n")
+            if result is not None:
+                result.manifests_changed.append(path)
+        except OSError:
+            if result is not None:
+                result.unwritable.append(path)
+            return False, True
+    return True, False
+
+
 def do_link(ctx, plan=None):
     plan = plan or Plan(ctx)
     owner = Owner([ctx.public, ctx.private])
     result = LinkResult()
+    agy_entries = _agy_skills_entries(plan)
     with file_lock(stamp("link.lock"), timeout=5):
         if ctx.scope == "project":
             for d in ctx.repo_dirs:
                 sync_dir(d, plan.selected, owner, result, stubs=plan.stubbed)
             for d in ctx.guard_home_dirs:  # scope guard
                 sync_dir(d, {}, owner, result, create=False, quiet=True)
+            for mpath in ctx.agy_repo_manifests:
+                _sync_agy_skills_json(mpath, agy_entries, owner, result, create=True)
+            if ctx.guard_agy_home:
+                _sync_agy_skills_json(ctx.agy_home_manifest, [], owner, result, create=False)
             for repo in ctx.live_repos:
                 entries = []
                 for sub in LINK_SUBDIRS:
                     for name in result.linked.get(os.path.join(repo, sub), []):
                         entries.append("/{}/{}".format(sub, name))
+                if os.path.isfile(os.path.join(repo, AGY_SKILLS_RELPATH)):
+                    entries.append("/" + AGY_SKILLS_RELPATH)
                 write_exclude(repo, entries)
         else:
             for d in ctx.home_dirs:
@@ -854,6 +946,10 @@ def do_link(ctx, plan=None):
             for d in ctx.repo_dirs:
                 if d not in ctx.home_dirs:
                     sync_dir(d, {}, owner, result, create=False, quiet=True)
+            _sync_agy_skills_json(ctx.agy_home_manifest, agy_entries, owner, result, create=True)
+            for mpath in ctx.agy_repo_manifests:
+                if os.path.realpath(mpath) != os.path.realpath(ctx.agy_home_manifest):
+                    _sync_agy_skills_json(mpath, [], owner, result, create=False)
             for repo in ctx.live_repos:
                 write_exclude(repo, [])
     return plan, result
@@ -865,6 +961,8 @@ def do_unlink(ctx):
     with file_lock(stamp("link.lock"), timeout=5):
         for d in dedupe_paths(ctx.repo_dirs + ctx.home_dirs):
             sync_dir(d, {}, owner, result, create=False, quiet=d in ctx.home_dirs)
+        for mpath in dedupe_paths(ctx.agy_repo_manifests + [ctx.agy_home_manifest]):
+            _sync_agy_skills_json(mpath, [], owner, result, create=False)
         for repo in ctx.live_repos:
             write_exclude(repo, [])
     return result
@@ -2140,6 +2238,19 @@ def cmd_doctor(args):
                   or owner.owns_stub(os.path.join(d, n))]
         if leaked:
             problems.append("{} scope, but {} holds our links: {}".format(ctx.scope, short(d), ", ".join(leaked)))
+    agy_entries = _agy_skills_entries(plan)
+    agy_active = ctx.agy_repo_manifests if ctx.scope == "project" else [ctx.agy_home_manifest]
+    agy_guarded = ([ctx.agy_home_manifest] if ctx.guard_agy_home else []) if ctx.scope == "project" else [
+        p for p in ctx.agy_repo_manifests if os.path.realpath(p) != os.path.realpath(ctx.agy_home_manifest)
+    ]
+    for mpath in agy_active:
+        drift, _ = _sync_agy_skills_json(mpath, agy_entries, owner, create=True, apply=False)
+        if drift:
+            problems.append("{}: missing or outdated Antigravity skills manifest; run `skills up`".format(short(mpath)))
+    for mpath in agy_guarded:
+        leaked, _ = _sync_agy_skills_json(mpath, [], owner, create=False, apply=False)
+        if leaked:
+            problems.append("{} scope, but {} holds our Antigravity skills entries".format(ctx.scope, short(mpath)))
     for selector in plan.unknown:
         warnings.append("enable/disable entry matches nothing: " + selector)
     mcp = register_mcp(ctx, apply=False)
