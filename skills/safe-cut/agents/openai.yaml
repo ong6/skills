@@ -1,0 +1,4 @@
+interface:
+  display_name: "Safe Cut"
+  short_description: "Aggressively cut or optimize code and docs while locking invariants and verifying with a fresh read-only critic"
+  default_prompt: "Use $safe-cut to aggressively reduce or optimize the target while freezing invariants and verifying with an independent read-only critic."
