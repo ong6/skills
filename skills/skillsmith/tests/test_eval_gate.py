@@ -389,6 +389,26 @@ class V3Tests(unittest.TestCase):
         packet, _ = gate.prepare(data, "seed")
         self.assertEqual(3, packet["version"])
 
+    def test_v3_accepts_antigravity_host(self):
+        data = v3_input()
+        data["condition_manifest"]["host"] = "antigravity"
+        data["condition_manifest"]["model_provider"] = "google"
+        data["condition_manifest"]["model_name"] = "gemini-4-neon-high"
+        common = {
+            key: value for key, value in data["condition_manifest"].items()
+            if key not in ("baseline_skill", "treatment_skill_sha256")
+        }
+        condition_hash = gate.digest(common)
+        for case in data["cases"]:
+            for trial in case["trials"]:
+                for arm in ("baseline", "treatment"):
+                    prov = trial[arm]["provenance"]
+                    prov["host"] = "antigravity"
+                    prov["native_receipt"]["host"] = "antigravity"
+                    prov["condition_sha256"] = condition_hash
+        packet, _ = gate.prepare(data, "seed")
+        self.assertEqual(3, packet["version"])
+
     def test_v3_requires_two_heldout_comparisons(self):
         data = v3_input()
         data["cases"][1]["split"] = "development"

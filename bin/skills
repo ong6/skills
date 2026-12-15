@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Link, sync, guard, publish, tidy and search the public and private agent-skill checkouts.
 
-  skills up       --repo R --machines M [--hook claude|codex] [--wait]
+  skills up       --repo R --machines M [--hook claude|codex|agy] [--wait]
   skills link     --repo R --machines M
   skills unlink   --repo R --machines M
   skills doctor   --repo R --machines M [--json]
@@ -35,7 +35,7 @@ machine), SKILLS_NO_FETCH=1, SKILLS_FETCH_INTERVAL (seconds, default 300),
 SKILLS_MAINTAIN_INTERVAL (seconds between usage scans and tidies, default 86400), SKILLS_TODAY
 (YYYY-MM-DD, tests), SKILLS_MACHINES (registry when --machines is omitted; otherwise
 <repo>/life/tech/machines.json or <repo>/machines.json of --repo or the working directory's repo), SKILLS_ROOT (guard), SKILLS_PUBLIC_URL, SKILLS_PRIVATE_URL, HOST_REPO
-(lint fallback), CLAUDE_CONFIG_DIR and CODEX_HOME (where transcripts live).
+(lint fallback), CLAUDE_CONFIG_DIR, CODEX_HOME and ANTIGRAVITY_APP_DATA_DIR (where transcripts live).
 """
 from __future__ import annotations
 
@@ -1170,6 +1170,7 @@ SKILL_PATH = re.compile(r"(?=(?:skills|rarely-used)/([a-z0-9][a-z0-9-]*)/"
 SKILL_SCRIPT = re.compile(r"(?=(?:skills|rarely-used)/([a-z0-9][a-z0-9-]*)/scripts/)")
 COMMAND = re.compile(r"<command-name>/?([a-z0-9:-]+)</command-name>")
 DOLLAR = re.compile(r"(?<![\w$])\$([a-z][a-z0-9-]+)\b")
+SLASH = re.compile(r"(?:^|\s)/([a-z][a-z0-9-]+)\b")
 EVAL_MARKERS = ("skill-evals", "skill-audit", ".evals")
 MAINT_CAP = 5
 
@@ -1319,6 +1320,72 @@ def codex_transcripts(ctx, since):
         yield [f]
 
 
+def scan_antigravity(path, known):
+    """(explicit, touched) from one Antigravity CLI transcript.jsonl."""
+    explicit, touched = {}, {}
+    fallback = file_day(path)
+    try:
+        fh = open(path, encoding="utf-8", errors="replace")
+    except OSError:
+        return explicit, touched
+    with fh:
+        for line in fh:
+            if "skills/" not in line and "rarely-used/" not in line and '"USER_INPUT"' not in line:
+                continue
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(obj, dict):
+                continue
+            ts = obj.get("created_at") or obj.get("timestamp")
+            day = ts[:10] if isinstance(ts, str) and len(ts) >= 10 else fallback
+            kind = obj.get("type")
+            if kind == "USER_INPUT":
+                text = obj.get("content") if isinstance(obj.get("content"), str) else ""
+                for pat in (DOLLAR, SLASH):
+                    for name in pat.findall(text):
+                        note(explicit, name, day, known)
+            elif kind == "PLANNER_RESPONSE":
+                for tc in obj.get("tool_calls") or []:
+                    if not isinstance(tc, dict):
+                        continue
+                    tool = tc.get("name")
+                    args = tc.get("args") if isinstance(tc.get("args"), dict) else {}
+                    if tool == "read_file":
+                        text = str(args.get("Path") or "").strip().strip('"')
+                        for name in set(SKILL_PATH.findall(text)):
+                            note(touched, name, day, known)
+                    elif tool == "run_command":
+                        text = str(args.get("CommandLine") or "")
+                        for name in set(SKILL_SCRIPT.findall(text)):
+                            note(touched, name, day, known)
+    return explicit, touched
+
+
+def antigravity_transcripts(ctx, since):
+    base = os.path.join(
+        os.environ.get("ANTIGRAVITY_HOME")
+        or os.environ.get("ANTIGRAVITY_APP_DATA_DIR")
+        or os.path.join(home(), ".gemini", "antigravity-cli"),
+        "brain",
+    )
+    roots = [os.path.realpath(r) for r in list(ctx.repos) + [ctx.public, ctx.private] if r]
+    for f in sorted(glob.glob(os.path.join(base, "*", ".system_generated", "logs", "transcript.jsonl"))):
+        if (mtime(f) or 0) < since:
+            continue
+        try:
+            with open(f, encoding="utf-8", errors="replace") as fh:
+                head = fh.read(65536)
+        except OSError:
+            continue
+        if any(m in head for m in ("store-evals-work", "evals-coordinator")):
+            continue
+        if ctx.scope == "project" and not any(r in head for r in roots):
+            continue
+        yield [f]
+
+
 def known_skills(ctx):
     names = set()
     for checkout in (ctx.public, ctx.private):
@@ -1332,7 +1399,8 @@ def scan_usage(ctx, since):
     known = known_skills(ctx)
     found, oldest = {}, None
     for groups, scanner in ((claude_transcripts(ctx, since), scan_claude),
-                            (codex_transcripts(ctx, since), scan_codex)):
+                            (codex_transcripts(ctx, since), scan_codex),
+                            (antigravity_transcripts(ctx, since), scan_antigravity)):
         for files in groups:
             explicit, touched = {}, {}
             for f in files:
@@ -2663,7 +2731,7 @@ def build_parser():
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
     up = sub.add_parser("up", help="sync in the background, link, register MCP, print one status line")
     add_profile_args(up)
-    up.add_argument("--hook", choices=("claude", "codex"), help="format output for a SessionStart hook")
+    up.add_argument("--hook", choices=("claude", "codex", "agy", "antigravity"), help="format output for a SessionStart hook")
     up.add_argument("--wait", action="store_true", help="clone/fetch in the foreground first")
     link = sub.add_parser("link", help="create the enabled links and remove stale ones")
     add_profile_args(link)

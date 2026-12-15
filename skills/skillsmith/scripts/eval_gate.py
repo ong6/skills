@@ -34,12 +34,14 @@ RECURSIVE_AI_CLI = tuple(
         r"\bcodex\b[^\r\n]*\bexec\b",
         r"\bclaude\b[^\r\n]*(?:-p|--print)\b",
         r"\bgemini\b[^\r\n]*(?:-p|--prompt)\b",
+        r"\bagy\b[^\r\n]*(?:-p|--prompt)\b",
         r"\baider\b[^\r\n]*--message\b",
         # Preserve detection of the short multiline argv snapshots accepted by
         # earlier bundles, while the line patterns handle arbitrarily long ps output.
         r"\bcodex\b.{0,80}\bexec\b",
         r"\bclaude\b.{0,80}(?:-p|--print)\b",
         r"\bgemini\b.{0,80}(?:-p|--prompt)\b",
+        r"\bagy\b.{0,80}(?:-p|--prompt)\b",
         r"\baider\b.{0,80}--message\b",
     )
 )
@@ -268,7 +270,7 @@ def validate_native_provenance(value: object, field: str, *, require_receipt: bo
         receipt = value.get("native_receipt")
         if not isinstance(receipt, dict):
             raise Invalid(f"{field}.native_receipt must be an object")
-        if receipt.get("host") not in ("claude-code", "codex", "trae"):
+        if receipt.get("host") not in ("claude-code", "codex", "trae", "antigravity"):
             raise Invalid(f"{field}.native_receipt.host must name a supported host")
         if receipt.get("host") != value.get("host"):
             raise Invalid(f"{field}.native_receipt.host must match provenance.host")

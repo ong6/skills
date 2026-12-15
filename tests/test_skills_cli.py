@@ -823,6 +823,29 @@ class UsageTests(Sandbox):
         self.assertEqual(report["skills"]["cv"]["last"], "2026-09-24")
         self.assertEqual(report["skills"]["cv"]["days_used"], 2)
 
+    def test_antigravity_transcript_usage_and_hook(self):
+        agy_log = os.path.join(self.home, ".gemini", "antigravity-cli", "brain", "conv-1",
+                               ".system_generated", "logs", "transcript.jsonl")
+        jsonl(agy_log, [
+            {"step_index": 0, "type": "USER_INPUT", "created_at": "2026-09-24T01:00:00Z",
+             "content": "please run /cv in " + self.store},
+            {"step_index": 1, "type": "PLANNER_RESPONSE", "created_at": "2026-09-24T01:00:05Z",
+             "tool_calls": [
+                 {"name": "read_file", "args": {"Path": '"' + self.store + '/.agents/skills/web-extract/SKILL.md"'}},
+                 {"name": "run_command", "args": {"CommandLine": "python3 " + self.store + "/.agents/skills/youtube-transcript/scripts/get.py URL"}},
+                 {"name": "edit_file", "args": {"Path": self.store + "/.agents/skills/system-diagram/SKILL.md"}},
+             ]},
+        ])
+        report = self.usage("--scan")
+        last = {n: r["last"] for n, r in report["skills"].items()}
+        self.assertEqual(last["cv"], "2026-09-24")
+        self.assertEqual(last["web-extract"], "2026-09-24")
+        self.assertEqual(last["youtube-transcript"], "2026-09-24")
+        self.assertIsNone(last.get("system-diagram"))
+        r = self.cli("up", "--repo", self.store, "--machines", self.machines, "--hook", "agy",
+                     env={"SKILLS_NO_FETCH": "1"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+
 
 class TidyTests(Sandbox):
     """Commits are dated today, so SKILLS_TODAY sits 60 days later: every skill is past its grace."""
