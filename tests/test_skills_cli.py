@@ -479,6 +479,50 @@ class McpTests(Sandbox):
         self.up()
         self.assertEqual(self.claude_calls(), [])
 
+    def test_project_scope_registers_codex_and_antigravity_without_touching_global(self):
+        write(os.path.join(self.private, "mcp", "servers.json"), json.dumps({
+            "demo": {"command": "sh", "args": ["-c", "exec {store}/bin/demo"], "env": {"K": "V"}},
+        }))
+        self.write_machines({"scope": "project", "root": self.root, "private": True, "mcp": ["demo"]})
+        first = self.up()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        # Antigravity project plugin written
+        agy_cfg = os.path.join(self.store, ".agents", "plugins", "demo", "mcp_config.json")
+        self.assertTrue(os.path.isfile(agy_cfg))
+        with open(agy_cfg) as fh:
+            data = json.load(fh)
+        self.assertEqual(data["mcpServers"]["demo"]["args"], ["-c", "exec {}/bin/demo".format(self.store)])
+        # Codex project config written
+        codex_cfg = os.path.join(self.store, ".codex", "config.toml")
+        self.assertTrue(os.path.isfile(codex_cfg))
+        with open(codex_cfg) as fh:
+            toml_text = fh.read()
+        self.assertIn("[mcp_servers.demo]", toml_text)
+        # Global configs NOT touched in project scope
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".gemini", "config", "mcp_config.json")))
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".codex", "config.toml")))
+        # Idempotent on second run
+        second = self.up()
+        self.assertNotIn("mcp added", second.stdout)
+
+    def test_user_scope_registers_global_claude_codex_and_antigravity(self):
+        write(os.path.join(self.private, "mcp", "servers.json"), json.dumps({
+            "demo": {"command": "{store}/bin/demo", "args": ["mcp"]},
+        }))
+        self.write_machines({"scope": "user", "root": self.root, "private": True, "mcp": ["demo"]})
+        first = self.up()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        calls = self.claude_calls()
+        self.assertEqual(calls[0]["args"][:4], ["mcp", "add", "-s", "user"])
+        agy_global = os.path.join(self.home, ".gemini", "config", "mcp_config.json")
+        self.assertTrue(os.path.isfile(agy_global))
+        with open(agy_global) as fh:
+            self.assertIn("demo", json.load(fh)["mcpServers"])
+        codex_global = os.path.join(self.home, ".codex", "config.toml")
+        self.assertTrue(os.path.isfile(codex_global))
+        with open(codex_global) as fh:
+            self.assertIn("[mcp_servers.demo]", fh.read())
+
 
 class GuardTests(Sandbox):
     def guard(self, *paths, **kw):
