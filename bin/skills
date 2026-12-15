@@ -1364,13 +1364,18 @@ def scan_antigravity(path, known):
 
 
 def antigravity_transcripts(ctx, since):
-    base = os.path.join(
-        os.environ.get("ANTIGRAVITY_HOME")
-        or os.environ.get("ANTIGRAVITY_APP_DATA_DIR")
-        or os.path.join(home(), ".gemini", "antigravity-cli"),
-        "brain",
-    )
-    roots = [os.path.realpath(r) for r in list(ctx.repos) + [ctx.public, ctx.private] if r]
+    env_dir = os.environ.get("ANTIGRAVITY_HOME")
+    if not env_dir:
+        app_dir = os.environ.get("ANTIGRAVITY_APP_DATA_DIR")
+        if app_dir and under(app_dir, [home()]):
+            env_dir = app_dir
+    base = os.path.join(env_dir or os.path.join(home(), ".gemini", "antigravity-cli"), "brain")
+    roots = []
+    for r in list(ctx.repos) + [ctx.public, ctx.private]:
+        if r:
+            for form in (r, os.path.realpath(r)):
+                if form not in roots:
+                    roots.append(form)
     for f in sorted(glob.glob(os.path.join(base, "*", ".system_generated", "logs", "transcript.jsonl"))):
         if (mtime(f) or 0) < since:
             continue
