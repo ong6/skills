@@ -129,7 +129,7 @@ CI fails when they drift.
 |---|---|
 | [`web-extract`](skills/web-extract/SKILL.md) | Web search and page reads, spending Firecrawl credits first. |
 | [`youtube-transcript`](skills/youtube-transcript/SKILL.md) | Fetch clean captions from a YouTube video. |
-| [`save-video`](skills/save-video/SKILL.md) | File a YouTube video as a searchable note with takeaways, category and tags. |
+| [`save-video`](rarely-used/save-video/SKILL.md) _(rarely used)_ | File a YouTube video as a searchable note with takeaways, category and tags. |
 | [`datastore`](rarely-used/datastore/SKILL.md) _(rarely used)_ | Keep structured records as append-only JSONL with a local SQLite cache for SQL. |
 | [`council`](skills/council/SKILL.md) | Put work through fresh reviewer agents that pick metrics and score it until it meets the target. |
 | [`write-a-brief`](rarely-used/write-a-brief/SKILL.md) _(rarely used)_ | Write or tighten a one-to-two-page brief for a meeting with a professional, quotes included. |
@@ -165,7 +165,7 @@ _Getting text and data out of the web and video._
 |---|---|
 | [`web-extract`](skills/web-extract/SKILL.md) | Search the web and read or extract pages, spending Firecrawl's monthly credits first and switching to the host's native search and a local readability fetch while they are at zero. Use for web searches, reading a URL, JavaScript-heavy or Cloudflare pages, public PDFs, structured extraction or page interaction. Not for YouTube (youtube-transcript) or LinkedIn (off-limits). |
 | [`youtube-transcript`](skills/youtube-transcript/SKILL.md) | Fetch clean transcripts or captions from YouTube URLs or video IDs. Use when the user shares a YouTube link or asks to transcribe, summarize, cite, or read a video. Not for: filing a video as a library note (save-video) or non-YouTube media. |
-| [`save-video`](skills/save-video/SKILL.md) | Save a YouTube video into the video library of the host repo as a note with overview, key takeaways, category and tags, indexed for later search. Use for "save this video", "add this to my videos", a YouTube link with "keep/remember/save", or "what videos do I have on X" (search the library). Not for a one-off summary the owner only wants to read now (youtube-transcript alone). |
+| [`save-video`](rarely-used/save-video/SKILL.md) _(rarely used)_ | Save a YouTube video into the video library of the host repo as a note with overview, key takeaways, category and tags, indexed for later search. Use for "save this video", "add this to my videos", a YouTube link with "keep/remember/save", or "what videos do I have on X" (search the library). Not for a one-off summary the owner only wants to read now (youtube-transcript alone). |
 | [`datastore`](rarely-used/datastore/SKILL.md) _(rarely used)_ | Keep many same-shaped rows as a git-backed dataset: append-only JSONL as truth, a local SQLite cache for SQL. Use for "track X over time", "store these as a table", "query my jobs/prices/workouts", daily ingest scripts or durable machine state. Not for: prose notes, small Markdown tables, secrets. |
 
 Elsewhere:
