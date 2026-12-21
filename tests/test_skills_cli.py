@@ -806,6 +806,7 @@ class TidyRaceTests(Sandbox):
 class UsageTests(Sandbox):
     def setUp(self):
         super().setUp()
+        self.env["SKILLS_TODAY"] = "2026-10-01"
         self.write_machines({"root": self.root, "private": True, "repos": [self.store]})
         self.projects = os.path.join(self.home, ".claude", "projects")
         self.slug = re.sub(r"[^A-Za-z0-9]", "-", self.store)
