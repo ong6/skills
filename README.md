@@ -133,7 +133,7 @@ CI fails when they drift.
 | [`datastore`](rarely-used/datastore/SKILL.md) _(rarely used)_ | Keep structured records as append-only JSONL with a local SQLite cache for SQL. |
 | [`council`](skills/council/SKILL.md) | Put work through fresh reviewer agents that pick metrics and score it until it meets the target. |
 | [`write-a-brief`](rarely-used/write-a-brief/SKILL.md) _(rarely used)_ | Write or tighten a one-to-two-page brief for a meeting with a professional, quotes included. |
-| [`markdown-to-pdf`](skills/markdown-to-pdf/SKILL.md) | Turn a Markdown note into a checked, print-ready A4 PDF. |
+| [`markdown-to-pdf`](rarely-used/markdown-to-pdf/SKILL.md) _(rarely used)_ | Turn a Markdown note into a checked, print-ready A4 PDF. |
 | [`uipack-design`](skills/uipack-design/SKILL.md) | Route UiPack work (pages, decks, diagrams, copy, site specs, reviews) to the skills shipped inside the installed uipack. |
 | [`system-diagram`](skills/system-diagram/SKILL.md) | Turn a real system flow into a polished, readable SVG figure. |
 | [`ux-design`](skills/ux-design/SKILL.md) | Audit or design a page's UX against a usability checklist before visual polish. |
@@ -182,7 +182,7 @@ _How replies, briefs and documents read, and getting any work reviewed._
 |---|---|
 | [`council`](skills/council/SKILL.md) | Explicit-only. Put a deliverable (UI, code, draft, plan, design) through a council of fresh reviewer subagents that pick their own metrics, score it out of 10 against references, and drive fix-and-rescore rounds until every member meets the target and every stated constraint (default 8/10, at most 3 rounds). Use only when the user says "council", "use the council" or "put this through the council". Not for a single quick edit, an ordinary PR or diff review, or feedback about agent behaviour (feedback-loop). |
 | [`write-a-brief`](rarely-used/write-a-brief/SKILL.md) _(rarely used)_ | Write or tighten a one-to-two-page meeting brief for a professional (contractor, consultant, doctor, vendor), including what to ask about their quote. Use for "meeting brief", "prep doc", "questions to ask", "check this quote", or fixing a brief that is too long or AI-sounding; not for email drafts or general notes. |
-| [`markdown-to-pdf`](skills/markdown-to-pdf/SKILL.md) | Convert a markdown note into a verified, print-ready A4 PDF. Use for printable notes, meeting handouts, or rebuilding generated PDFs; not for editing existing PDFs or building a LaTeX document. |
+| [`markdown-to-pdf`](rarely-used/markdown-to-pdf/SKILL.md) _(rarely used)_ | Convert a markdown note into a verified, print-ready A4 PDF. Use for printable notes, meeting handouts, or rebuilding generated PDFs; not for editing existing PDFs or building a LaTeX document. |
 
 Elsewhere:
 
