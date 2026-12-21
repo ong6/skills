@@ -146,6 +146,10 @@ CI fails when they drift.
 | [`teach`](skills/teach/SKILL.md) | Run a stateful, multi-session course on a topic in a learning workspace. |
 | [`interview-prep`](rarely-used/interview-prep/SKILL.md) _(rarely used)_ | Mock interviews from your own resume, with spoken-plan grading, drills, debriefs, system design. |
 | [`create-fde-deck`](skills/create-fde-deck/SKILL.md) | Write or review evidence-labelled field-engineering decks: discovery, architecture, pilot readout. |
+| [`blast-radius`](skills/blast-radius/SKILL.md) | Find what a code change could break beyond the diff and prove the main safety fact by running real code. |
+| [`benchmark-checklist`](skills/benchmark-checklist/SKILL.md) | Vet a performance, latency, throughput, or eval benchmark before trusting or reporting a number. |
+| [`verify-app`](skills/verify-app/SKILL.md) | Generate or audit a project-local E2E verification skill with a live drive harness and feature map. |
+| [`codebase-explain`](skills/codebase-explain/SKILL.md) | Explain subsystem architecture, placement, or git-cited historical rationale in a read-only pass. |
 | [`skill-search`](skills/skill-search/SKILL.md) | Find a skill for a job across loaded, rarely used, retired and external skills. |
 | [`skillsmith`](skills/skillsmith/SKILL.md) | Make a skill from the repo, then keep it only if it beats the same model without it. |
 | [`feedback-loop`](skills/feedback-loop/SKILL.md) | Record feedback and patch the skill or rule that caused it in the same session. |
@@ -261,6 +265,22 @@ _Customer-facing decks for forward-deployed work._
 | Skill | Does |
 |---|---|
 | [`create-fde-deck`](skills/create-fde-deck/SKILL.md) | Draft or review a customer-facing field-engineering deck: discovery, architecture or pilot readout, every claim labelled by how it is known. Use for "turn these notes into slides", "pilot readout", "go/no-go deck", "review this deck", "fact-check my slides". Not for: interview practice. |
+
+### Coding
+
+_Pre-merge safety proofs, vetted benchmarks, E2E app verification and codebase walkthroughs._
+
+| Skill | Does |
+|---|---|
+| [`blast-radius`](skills/blast-radius/SKILL.md) | Finds what a code change could break beyond the diff and proves the main safety assumption by running real code instead of writing an essay. Use for "blast radius of X", "what could this break", "is this safe to merge", or reviewing a risky diff, refactor, schema, API, or payload change. Not for Markdown-only notes, routine typo or formatting edits, or aggressive code reduction (safe-cut). |
+| [`benchmark-checklist`](skills/benchmark-checklist/SKILL.md) | Vets a performance, latency, throughput, or eval benchmark before reporting or acting on a number (profiled bottleneck, fair tuning, physical limits, error counts, alternating repeat runs, end-to-end share, and proof the work ran). Use whenever running a benchmark, measuring latency, comparing models or configs, or claiming a speedup or regression. Not for rough estimates with no measured run, or qualitative architecture tradeoffs. |
+| [`verify-app`](skills/verify-app/SKILL.md) | Generates or audits a project-local E2E verification skill (verify-app-name) that launches an app cleanly, drives user-facing flows through real surfaces (browser, CLI/PTY, API), captures durable proof artifacts, and maintains a per-feature map. Use to set up E2E agent verification, create a control or verify skill for a repo, or audit and refresh a stale verify skill. Not for writing unit tests, running existing build commands, or Markdown-only repos. |
+| [`codebase-explain`](skills/codebase-explain/SKILL.md) | Explains how a codebase subsystem works, where new code belongs, or why existing code and thresholds were built that way. Combines read-only architectural walkthroughs (runtime flow, ownership, layering) with git and PR archaeology (cited design rationale and tradeoffs). Use for "how does X work", "where should this live", "walk me through this repo", "why does X work this way", or onboarding into an unfamiliar codebase. Not for trivial single-file line lookups or teaching general concepts from scratch (teach). |
+
+Elsewhere:
+
+- [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan (poteto) — Rigorous engineering playbooks and skills for Cursor and Claude Code; inspiration for blast-radius, benchmark-checklist, verify-app and codebase-explain.
+- [poteto/verification-skill-example](https://github.com/poteto/verification-skill-example) — Reference example of a project-local verification skill and large-app feature map.
 
 ### Skill building
 

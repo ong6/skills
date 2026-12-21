@@ -28,6 +28,10 @@ skill_summaries:
   skill-search: Find a skill for a job across loaded, rarely used, retired and external skills.
   unslop: Make a repo lean after agent-written code, swapping hand-rolled parts for frameworks and libraries first.
   safe-cut: Aggressively cut or optimize code, configs, or docs while locking invariants and auditing with one fresh read-only critic.
+  blast-radius: Find what a code change could break beyond the diff and prove the main safety fact by running real code.
+  benchmark-checklist: Vet a performance, latency, throughput, or eval benchmark before trusting or reporting a number.
+  verify-app: Generate or audit a project-local E2E verification skill with a live drive harness and feature map.
+  codebase-explain: Explain subsystem architecture, placement, or git-cited historical rationale in a read-only pass.
 
 
 # Skills tidy never shelves (bin/skills moves skills idle for 30 days to rarely-used/).
@@ -238,6 +242,18 @@ categories:
     blurb: Customer-facing decks for forward-deployed work.
     skills: [create-fde-deck]
     links: []
+  - key: coding
+    title: Coding
+    blurb: Pre-merge safety proofs, vetted benchmarks, E2E app verification and codebase walkthroughs.
+    skills: [blast-radius, benchmark-checklist, verify-app, codebase-explain]
+    links:
+      - url: https://github.com/cursor/plugins/tree/main/pstack
+        name: pstack
+        by: "Lauren Tan (poteto)"
+        note: "Rigorous engineering playbooks and skills for Cursor and Claude Code; inspiration for blast-radius, benchmark-checklist, verify-app and codebase-explain."
+        tags: [engineering, verification, benchmarking, architecture]
+      - repo: poteto/verification-skill-example
+        note: Reference example of a project-local verification skill and large-app feature map.
   - key: skill-building
     title: Skill building
     blurb: Making, testing and improving the skills themselves.
