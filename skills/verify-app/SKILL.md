@@ -21,6 +21,13 @@ Build or maintain a project-local `verify-<app>` skill that lets a cold agent la
 
 Pick **Create** when the repo has no project-local `verify-*` skill yet, or **Maintain** when refreshing an existing one.
 
+## When verifying a specific change
+
+Driving the app shows the change works, not that it is written the way the repo is heading. Before the verdict, compare the patterns the change uses with what `AGENTS.md`/`CLAUDE.md` says and what recent commits add and remove.
+
+- **Breaks a written rule:** list it as a reason not to merge unless the owner accepts the exception, even when the page looks right.
+- **Manual and history disagree, or the change adds to a pattern that looks outdated:** ask the owner which way the repo is going and offer to record the answer in the manual. If you can't ask, report it as an open question. Don't take the most common pattern as the intended one.
+
 ## Mode A: Create (`verify-<app>`)
 
 ### 1. Interview the repo first
