@@ -2788,8 +2788,9 @@ def cmd_autosync(args):
 
 FIND_STOP = set("a an and any are can could do does find for have help i if is it like me my of on "
                 "one or see skill skills some something that the there this to we what which with you".split())
-TIER_LABEL = {CORE: "core", SHELF: "rarely used", "retired": "retired", "external": "external"}
-TIER_ORDER = {CORE: 0, SHELF: 1, "retired": 2, "external": 3}
+TIER_LABEL = {CORE: "core", SHELF: "rarely used", "project": "project", "retired": "retired",
+              "external": "external"}
+TIER_ORDER = {CORE: 0, SHELF: 1, "project": 2, "retired": 3, "external": 4}
 
 
 def own_checkouts():
@@ -2858,6 +2859,32 @@ def find_entries(checkouts):
     return entries
 
 
+def project_entries(checkouts):
+    """Skills that live inside the repos beside the checkouts: loaded only by a session opened there."""
+    entries, own = [], {os.path.realpath(c) for c in checkouts}
+    for parent in sorted({os.path.dirname(c) for c in own}):
+        for repo in sorted(os.listdir(parent)) if os.path.isdir(parent) else []:
+            root = os.path.join(parent, repo)
+            # A linked worktree (`.git` is a file) repeats its repo's skills.
+            if os.path.realpath(root) in own or not os.path.isdir(os.path.join(root, ".git")):
+                continue
+            seen = set()
+            for sub in LINK_SUBDIRS + ("skills",):
+                folder = os.path.join(root, sub)
+                for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+                    path = os.path.join(folder, name, "SKILL.md")
+                    if name in seen or os.path.islink(os.path.join(folder, name)) or not os.path.isfile(path):
+                        continue
+                    if os.path.exists(os.path.join(folder, name, STUB_MARKER)):
+                        continue  # a shelved skill's stub: its real entry is listed already
+                    fields, body = frontmatter(path)
+                    seen.add(name)
+                    entries.append({"name": name, "tier": "project", "kind": repo, "category": "", "where": path,
+                                    "description": str(fields.get("description") or ""), "summary": "", "tags": [],
+                                    "source": "", "source_url": "", "body": body})
+    return entries
+
+
 def query_terms(words):
     terms = []
     for w in re.findall(r"[a-z0-9]+", " ".join(words).lower()):
@@ -2909,7 +2936,7 @@ def cmd_find(args):
         checkouts = [ctx.public, ctx.private]
     else:
         checkouts = list(own_checkouts())
-    entries = find_entries(checkouts)
+    entries = find_entries(checkouts) + project_entries(checkouts)
     terms = query_terms(args.query)
     phrase = " ".join(args.query).strip().lower()
     if terms:
@@ -2943,6 +2970,10 @@ def cmd_find(args):
         say("  " + where)
         if e["source"]:
             say("  seen in: {}{}".format(e["source"], " (" + e["source_url"] + ")" if e["source_url"] else ""))
+    if any(e["tier"] == "project" for _, e in shown):
+        say("")
+        say("project = lives in that repo and loads only in a session opened there; from elsewhere, read its "
+            "SKILL.md and run its commands in that repo.")
     if any(e["tier"] == SHELF for _, e in shown):
         say("")
         say("rarely used = not loaded until called: `/NAME` (Claude Code) or `$NAME` (Codex) runs it, or read "

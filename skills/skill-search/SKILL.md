@@ -2,14 +2,14 @@
 name: skill-search
 description: >-
   Find whether a skill exists for a job, including unloaded ones: rarely used, retired (private
-  archive) and external skills in the catalog. Use for "do we have a skill for...", "is there a
+  archive), kept inside a project repo, and external skills in the catalog. Use for "do we have a skill for...", "is there a
   skill like X", or a skill named but not loaded. Not for: writing or revising a skill
   (skillsmith).
 ---
 
 # Skill search
 
-The loaded skill list is only the core tier. Rarely used, retired and external skills stay
+The loaded skill list is only the core tier. Rarely used, project, retired and external skills stay
 invisible until you search for them.
 
 ## Search
@@ -31,6 +31,7 @@ Lead with the best match, its tier, its path or URL, and the next step:
 |---|---|---|
 | core | linked, already loaded | use it now |
 | rarely used | idle 30+ days, not loaded | read its SKILL.md in place and follow it (a use brings it back at the next daily tidy), or run `bin/skills restore <name>` if the user wants it loaded now |
+| project | lives in one of the repos beside the checkouts; loads only in a session opened there | read its SKILL.md and run its commands in that repo |
 | retired | in the private repo's `archive/skills/` | say it was retired; bringing it back is the user's call (`git mv`, per that archive's README) |
 | external | someone else's skill listed in the catalog | give the URL and where it was seen; offer to adopt it through skillsmith. Never call it installed or vetted |
 

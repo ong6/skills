@@ -1098,6 +1098,21 @@ class FindTests(Sandbox):
     def find(self, *query):
         return self.cli("find", "--machines", self.machines, *query)
 
+    def test_lists_skills_kept_in_the_repos_beside_the_checkouts(self):
+        repo = os.path.join(self.root, "side-app")
+        text = "---\nname: %s\ndescription: Rate a flat listing.\n---\n"
+        os.makedirs(os.path.join(repo, ".git"))
+        write(os.path.join(repo, ".claude", "skills", "rate-listing", "SKILL.md"), text % "rate-listing")
+        write(os.path.join(repo, ".claude", "skills", "shelved", "SKILL.md"), text % "shelved")
+        write(os.path.join(repo, ".claude", "skills", "shelved", ".skills-stub.json"), "{}")
+        os.symlink(os.path.join(self.public, "skills", "youtube-transcript"),
+                   os.path.join(repo, ".claude", "skills", "linked"))
+        write(os.path.join(self.root, "side-app-wt", ".git"), "gitdir: elsewhere\n")
+        write(os.path.join(self.root, "side-app-wt", ".claude", "skills", "rate-listing", "SKILL.md"), text % "rate-listing")
+        hits = [e for e in json.loads(self.find("--json", "--limit", "50").stdout) if e["tier"] == "project"]
+        self.assertEqual([(e["name"], e["kind"]) for e in hits], [("rate-listing", "side-app")])
+        self.assertIn("loads only in a session opened there", self.find("flat", "listing").stdout)
+
     def test_ranks_names_first_and_labels_each_tier(self):
         r = self.find("--json", "transcript")
         self.assertEqual(r.returncode, 0, r.stderr)
