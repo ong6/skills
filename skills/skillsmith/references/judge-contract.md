@@ -66,7 +66,7 @@ candidate hash. The receipt is created from host-native collaboration events and
 not written from the runner's own claim:
 
     "native_receipt": {
-      "host": "claude-code | codex | trae",
+      "host": "claude-code | codex | trae | antigravity",
       "agent_id": "must match provenance.agent_id",
       "context_id": "must match provenance.context_id",
       "event_id": "host event identifier",

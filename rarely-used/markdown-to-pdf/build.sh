@@ -31,11 +31,14 @@ cp "$CSS" "$WORK/print.css"
 
 # 2. markdown -> HTML.  -tex_math_dollars is REQUIRED: without it pandoc reads
 #    "S$1,200 ... S$60" currency pairs as TeX math and mangles every price.
+SRC_DIR="$(cd "$(dirname "$SRC")" && pwd)"
 pandoc "$WORK/doc.md" \
   --from=gfm+task_lists-tex_math_dollars \
   --to=html5 --standalone \
+  --resource-path="$SRC_DIR:$WORK" \
+  --embed-resources \
   --metadata title="$(basename "${SRC%.md}")" \
-  --css=print.css \
+  --css="$WORK/print.css" \
   --output="$WORK/doc.html"
 
 # 3. HTML -> PDF.  virtual-time-budget lets layout and font loading settle before
@@ -59,7 +62,7 @@ if [ -n "$banned" ]; then
 fi
 
 # 4b. A non-embedded font means the viewer substitutes whatever it likes.
-notemb="$(pdffonts "$WORK/doc.pdf" | tail -n +3 | awk '$5=="no"{print $1}' || true)"
+notemb="$(pdffonts "$WORK/doc.pdf" | tail -n +3 | awk '$(NF-4)=="no"{print $1}' || true)"
 if [ -n "$notemb" ]; then
   echo "FAIL: font(s) not embedded:" >&2
   echo "$notemb" >&2; fail=1

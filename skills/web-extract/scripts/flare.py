@@ -135,7 +135,7 @@ def robots_allows(base: str, url: str, timeout: int) -> tuple[bool, str]:
     except FlareError as e:
         return False, f"could not read {r_url} ({e.hint})"
     status = sol.get("status") or 0
-    if status in (401, 403):
+    if status in (401, 403) or status >= 500:
         return False, f"{r_url} returned {status}"
     if 400 <= status < 500:
         return True, ""
@@ -156,6 +156,8 @@ def read(base: str, a) -> int:
         if not ok:
             raise FlareError("blocked", f"{why}. Re-run with --ignore-robots only if the owner asked for this exact page.", 1)
     sol = solve(base, a.url, a.timeout)
+    if blocked_host(sol.get("url") or ""):
+        raise FlareError("blocked", "LinkedIn and Reddit are off-limits even for manual requests or --ignore-robots.", 1)
     raw, status = sol.get("response") or "", sol.get("status") or 0
     if still_challenged(raw):
         raise FlareError("challenge", "the page returned is still the challenge screen; a human has to pass it, or try Wayback.", 4)

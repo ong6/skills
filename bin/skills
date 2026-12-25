@@ -2880,9 +2880,9 @@ def find_entries(checkouts):
     return entries
 
 
-def project_entries(checkouts):
+def project_entries(checkouts, exclude=()):
     """Skills that live inside the repos beside the checkouts: loaded only by a session opened there."""
-    entries, own = [], {os.path.realpath(c) for c in checkouts}
+    entries, own = [], {os.path.realpath(c) for c in list(checkouts) + list(exclude)}
     for parent in sorted({os.path.dirname(c) for c in own}):
         for repo in sorted(os.listdir(parent)) if os.path.isdir(parent) else []:
             root = os.path.join(parent, repo)
@@ -2955,9 +2955,11 @@ def cmd_find(args):
     if getattr(args, "machines", None):
         ctx = Context(args)
         checkouts = ctx.checkouts()
+        exclude = [ctx.private]
     else:
         checkouts = list(own_checkouts())
-    entries = find_entries(checkouts) + project_entries(checkouts)
+        exclude = []
+    entries = find_entries(checkouts) + project_entries(checkouts, exclude)
     terms = query_terms(args.query)
     phrase = " ".join(args.query).strip().lower()
     if terms:

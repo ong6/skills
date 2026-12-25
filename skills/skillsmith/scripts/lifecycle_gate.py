@@ -64,13 +64,14 @@ def require_sha(value: object, field: str) -> str:
     return value
 
 
-def artifact(root: Path, relative: object, expected_hash: object, field: str, manifest_parent: Path) -> dict:
+def artifact(root: Path, relative: object, expected_hash: object, field: str,
+             manifest_parent: Path | None) -> dict:
     text = require_text(relative, field)
     candidate = Path(text)
     if candidate.is_absolute() or ".." in candidate.parts:
         raise Invalid(f"{field} must be a safe path relative to the evidence root")
     path = root / candidate
-    if not path.is_file() and candidate.parent == Path('.'):
+    if not path.is_file() and manifest_parent is not None and candidate.parent == Path('.'):
         # Early v3 manifests stored a basename relative to the manifest's own
         # directory. The caller's evidence root is wider so cross-attempt
         # lifecycles can reference sibling bundles. Preserve both conventions.
@@ -107,7 +108,7 @@ def retained_inputs(packet: dict, field: str) -> tuple[set[str], set[str]]:
 
 
 def replay_decision(attempt: dict, decision: dict, manifest: dict, root: Path,
-                    manifest_parent: Path, field: str) -> tuple[set[str], set[str]]:
+                    manifest_parent: Path | None, field: str) -> tuple[set[str], set[str]]:
     """Recompute current decisions and return seen and heldout input fingerprints."""
     if type(decision.get("version")) is not int or decision["version"] != 3:
         raise Invalid(f"{field} activation requires a current v3 decision with replayable evidence")
@@ -140,7 +141,7 @@ def replay_decision(attempt: dict, decision: dict, manifest: dict, root: Path,
     return retained_inputs(evidence["packet"], field)
 
 
-def validate(manifest: dict, root: Path, manifest_parent: Path = Path('.')) -> dict:
+def validate(manifest: dict, root: Path, manifest_parent: Path | None = Path('.')) -> dict:
     if manifest.get("version") != 1:
         raise Invalid("lifecycle manifest version must be 1")
     kind = manifest.get("candidate_kind")
@@ -263,7 +264,10 @@ def main() -> int:
     args = parser.parse_args()
     root = (args.evidence_root or args.manifest.parent).resolve()
     try:
-        parent = args.manifest.resolve().parent.relative_to(root)
+        parent: Path | None = args.manifest.resolve().parent.relative_to(root)
+    except ValueError:
+        parent = None
+    try:
         print(json.dumps(validate(read_object(args.manifest), root, parent), indent=2))
         return 0
     except (Invalid, KeyError, TypeError, OSError) as exc:

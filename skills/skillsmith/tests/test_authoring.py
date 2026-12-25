@@ -41,6 +41,14 @@ class FrontmatterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             lint.parse_frontmatter("---\nname: demo\n")
 
+    def test_metadata_mapping_is_parsed(self):
+        fields, body = lint.parse_frontmatter(
+            "---\nname: demo\ndescription: Use for x; not y.\nmetadata:\n  author: team\n  version: \"1.0\"\n---\nbody\n"
+        )
+        self.assertEqual("demo", fields["name"])
+        self.assertIn("author: team", fields["metadata"])
+        self.assertEqual("body", body)
+
 
 class LintTests(unittest.TestCase):
     def test_this_skill_passes_its_own_lint(self):
@@ -108,7 +116,8 @@ class LintTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             spec = write_skill(Path(directory), "spec",
                                "name: spec\ndescription: Use for x; not y.\nlicense: MIT\n"
-                               "compatibility: Requires git")
+                               "compatibility: Requires git\nmetadata:\n  author: team",
+                               "```markdown\n[example](references/does-not-exist.md)\n```\n")
             client = write_skill(Path(directory), "client",
                                  "name: client\ndescription: Use for x; not y.\n"
                                  "disable-model-invocation: true")

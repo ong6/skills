@@ -107,9 +107,11 @@ MEASURE = r"""
       })());
       return { rows: rows.length, loud: loud.length, text: t.innerText.replace(/\s+/g, ' ').trim().slice(0, 50) };
     });
+    const wordSel = 'h1, h2, h3, p, li, td, th, figure, svg text, [data-card]';
     let words = 0;
-    for (const el of slide.querySelectorAll('h1, h2, h3, p, li, td, th, figure, svg text, [data-card]'))
-      if (!el.closest('nav') && !el.closest('footer')) words += (el.innerText || el.textContent || '').split(/\s+/).filter(Boolean).length;
+    for (const el of slide.querySelectorAll(wordSel))
+      if (!el.closest('nav') && !el.closest('footer') && !(el.parentElement && el.parentElement.closest(wordSel)))
+        words += (el.innerText || el.textContent || '').split(/\s+/).filter(Boolean).length;
     return { text, small: small.slice(0, 5), overflow: overflow.slice(0, 5), cards: thin,
              width: box.width, nav, tables, words, layout };
   });
@@ -180,7 +182,7 @@ def main():
         slides = page.evaluate(MEASURE, [CARDS, args.min_px])
         if not slides:
             sys.exit("no slides found: expected UiPack print pages or <section class=\"slide\">")
-        scale = 1920 / slides[0]["width"]
+        scale = 1920 / slides[0]["width"] if slides[0]["width"] > 0 else 1
         page.close()
         page = browser.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=scale)
         page.goto(url)

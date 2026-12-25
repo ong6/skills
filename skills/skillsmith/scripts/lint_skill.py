@@ -72,12 +72,16 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str], str]:
         if block is not None:
             fields[key] = (" " if folded else "\n").join(part for part in block if part)
             block = None
+        if not line.strip():
+            continue
         match = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", line)
         if not match:
             raise ValueError(f"unparseable frontmatter line: {line!r}")
         key, value = match.group(1), match.group(2).strip()
         if value[:1] in (">", "|"):
             block, folded = [], value.startswith(">")
+        elif value == "":
+            block, folded = [], False
         elif len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
             fields[key] = value[1:-1]
         else:
@@ -273,7 +277,7 @@ def lint(skill_dir: Path) -> tuple[list[str], list[str]]:
         warnings.append("README.md inside the skill folder; put agent docs in SKILL.md or references/ "
                         "and human docs in the repo README")
 
-    for target in LINK_PATTERN.findall(body):
+    for target in LINK_PATTERN.findall(prose):
         if re.match(r"^[a-z]+:", target) or target.startswith("#"):
             continue
         relative = target.split("#", 1)[0]

@@ -10,7 +10,7 @@
 # so they cannot corrupt the result:
 #   {"passed": N, "total": M, "cases": [...], "harness_error": <str|null>}
 # Exit 0 iff every case passed. Stdlib only, Python 3.7+.
-import sys, os, io, json, signal, contextlib, importlib.util
+import sys, os, io, json, signal, contextlib, importlib.machinery, importlib.util
 
 TIMEOUT_S = float(os.environ.get("RUN_CASES_TIMEOUT_S", "5"))
 _REAL_STDOUT = sys.stdout
@@ -83,7 +83,10 @@ def main():
     try:
         signal.setitimer(signal.ITIMER_REAL, TIMEOUT_S)
         with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
-            spec_obj = importlib.util.spec_from_file_location("candidate_solution", sol_path)
+            loader = importlib.machinery.SourceFileLoader("candidate_solution", sol_path)
+            spec_obj = importlib.util.spec_from_file_location("candidate_solution", sol_path, loader=loader)
+            if spec_obj is None or spec_obj.loader is None:
+                raise RuntimeError("cannot load solution file: " + sol_path)
             module = importlib.util.module_from_spec(spec_obj)
             spec_obj.loader.exec_module(module)
         signal.setitimer(signal.ITIMER_REAL, 0)

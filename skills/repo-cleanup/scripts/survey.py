@@ -135,7 +135,7 @@ SKILL_ROOTS = (".claude/skills", ".agents/skills", ".codex/skills", "skills")
 STOP = set("this that with from when what your into over then than they them have will only also each uses used using user users skill skills agent agents not for the and use any ask asks asked make makes need needs want wants about should does page pages file files".split())
 
 
-def linked_skills(root, seen_real):
+def linked_skills(root, seen_real, seen_paths):
     """Skills reached through a link folder. os.walk does not follow symlinked folders, so look here too."""
     rows = []
     for base in SKILL_ROOTS:
@@ -146,13 +146,17 @@ def linked_skills(root, seen_real):
             f = os.path.join(d, name, "SKILL.md")
             if not os.path.isfile(f):
                 continue
+            rel = os.path.normpath(os.path.join(base, name, "SKILL.md"))
+            if rel in seen_paths:
+                continue
+            seen_paths.add(rel)
             real = os.path.realpath(f)
             if real in seen_real:
                 seen_real[real]["links"] += 1
                 continue
             text = read(f)
             meta, body = frontmatter(text)
-            row = {"path": os.path.join(base, name, "SKILL.md"), "bytes": len(text.encode("utf-8")), "lines": text.count("\n") + 1,
+            row = {"path": rel, "bytes": len(text.encode("utf-8")), "lines": text.count("\n") + 1,
                    "tokens": tokens(text), "name": meta.get("name", ""), "description": meta.get("description", ""),
                    "description_chars": len(meta.get("description", "")), "body_lines": body.count("\n") + 1, "links": 1,
                    "outside_repo": not real.startswith(os.path.realpath(root) + os.sep)}
@@ -247,7 +251,8 @@ def survey(root):
             prompts.append(row)
 
     seen_real = {os.path.realpath(os.path.join(root, s["path"])): s for s in skills}
-    skills.extend(linked_skills(root, seen_real))
+    seen_paths = {os.path.normpath(s["path"]) for s in skills}
+    skills.extend(linked_skills(root, seen_real, seen_paths))
 
     by_name = {}
     for sk in list(skills):
@@ -402,6 +407,11 @@ if __name__ == "__main__":
     if not args or not os.path.isdir(args[0]):
         sys.exit("usage: survey.py /path/to/repo [--json] [--mark]")
     result = survey(args[0])
-    print(json.dumps(result, indent=1) if "--json" in sys.argv else render(result))
-    if "--mark" in sys.argv:
-        print("\nPass %s." % mark(args[0], result["always_loaded"]["tokens"]))
+    if "--json" in sys.argv:
+        print(json.dumps(result, indent=1))
+        if "--mark" in sys.argv:
+            print("Pass %s." % mark(args[0], result["always_loaded"]["tokens"]), file=sys.stderr)
+    else:
+        print(render(result))
+        if "--mark" in sys.argv:
+            print("\nPass %s." % mark(args[0], result["always_loaded"]["tokens"]))

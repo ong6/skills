@@ -170,9 +170,20 @@ class FetchExitCodes(unittest.TestCase):
         pages = dict(OK_PAGES, **{ROBOTS: Response(ROBOTS, 403, "denied", "text/plain")})
         self.assertEqual(1, run_fetch([URL], pages)[0])
 
+    def test_robots_5xx_is_exit_1(self):
+        pages = dict(OK_PAGES, **{ROBOTS: Response(ROBOTS, 503, "<html>error</html>", "text/html")})
+        self.assertEqual(1, run_fetch([URL], pages)[0])
+
     def test_off_limits_host_is_exit_1_even_with_ignore_robots(self):
         code, out, _ = run_fetch(["https://www.reddit.com/r/python/", "--ignore-robots"], {})
         self.assertEqual((1, ""), (code, out))
+
+    def test_redirect_to_off_limits_host_is_exit_1(self):
+        short = "https://short.example/abc"
+        pages = {short: Response("https://www.linkedin.com/in/someone", 200, ARTICLE)}
+        code, out, err = run_fetch([short, "--ignore-robots"], pages)
+        self.assertEqual((1, ""), (code, out))
+        self.assertIn("VERDICT: blocked", err)
 
     def test_http_error_status_is_exit_2(self):
         pages = dict(OK_PAGES, **{URL: Response(URL, 503, "busy")})
@@ -197,13 +208,13 @@ class FetchExitCodes(unittest.TestCase):
 
 
 class FlareSharesTheContract(unittest.TestCase):
-    def read(self, extract, html=ARTICLE):
+    def read(self, extract, html=ARTICLE, final_url=URL):
         with mock.patch.dict(sys.modules, stub_modules({}, extract)):
             sys.modules.pop("fetch", None)
             flare = load("flare")
             args = types.SimpleNamespace(url=URL, raw=False, ignore_robots=True, timeout=5, max_length=5000, start_index=0)
             out, err = io.StringIO(), io.StringIO()
-            with mock.patch.object(flare, "solve", return_value={"status": 200, "response": html, "url": URL}), \
+            with mock.patch.object(flare, "solve", return_value={"status": 200, "response": html, "url": final_url}), \
                     contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 try:
                     code = flare.read("http://127.0.0.1:1", args)
@@ -216,6 +227,19 @@ class FlareSharesTheContract(unittest.TestCase):
         code, out = self.read(lambda html, **_: "Readable body. " * 60)
         self.assertEqual(0, code)
         self.assertTrue(out.startswith("VERDICT: ok\n"))
+
+    def test_redirect_to_off_limits_host_is_blocked(self):
+        self.assertEqual((1, ""), self.read(lambda html, **_: "Readable body. " * 60,
+                                            final_url="https://www.reddit.com/r/python/"))
+
+    def test_robots_5xx_disallows(self):
+        with mock.patch.dict(sys.modules, stub_modules({})):
+            sys.modules.pop("fetch", None)
+            flare = load("flare")
+            with mock.patch.object(flare, "solve", return_value={"status": 500, "response": "err"}):
+                ok, _ = flare.robots_allows("http://127.0.0.1:1", URL, 5)
+            sys.modules.pop("fetch", None)
+        self.assertFalse(ok)
 
     def test_extractor_crash_is_exit_2_with_empty_stdout(self):
         def crash(html, **_):

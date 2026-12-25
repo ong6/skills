@@ -50,6 +50,10 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True) if isinstance(value, (dict, list)) else value
 
 
+def quote_ident(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
 class Dataset:
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path).resolve()
@@ -62,11 +66,13 @@ class Dataset:
 
     # ---- schema -----------------------------------------------------------------------------
     def columns(self, db: sqlite3.Connection, table: str) -> tuple[list[str], list[str]]:
-        info = db.execute(f"PRAGMA table_info({table})").fetchall()
+        info = db.execute(f"PRAGMA table_info({quote_ident(table)})").fetchall()
         if not info:
             raise SystemExit(f"unknown table {table!r}; declare it in {SCHEMA}")
         cols = [row[1] for row in info]
         pk = [row[1] for row in sorted(info, key=lambda r: r[5]) if row[5]]
+        if not pk:
+            raise SystemExit(f"table {table!r} has no PRIMARY KEY in {SCHEMA}")
         return cols, pk
 
     # ---- cache ------------------------------------------------------------------------------
@@ -110,10 +116,11 @@ class Dataset:
 
     def _apply(self, db: sqlite3.Connection, event: dict) -> None:
         table = event["table"]
+        qtable = quote_ident(table)
         cols, pk = self.columns(db, table)
         if event["op"] == "delete":
             key = event["key"]
-            db.execute(f"DELETE FROM {table} WHERE " + " AND ".join(f"{c} = ?" for c in pk),
+            db.execute(f"DELETE FROM {qtable} WHERE " + " AND ".join(f"{quote_ident(c)} = ?" for c in pk),
                        [key[c] for c in pk])
             return
         row = {k: encode(v) for k, v in event["row"].items() if k in cols}
@@ -122,9 +129,11 @@ class Dataset:
             raise KeyError(f"{table}: primary key {missing} missing")
         names = list(row)
         updates = [c for c in names if c not in pk]
-        conflict = (f" ON CONFLICT({', '.join(pk)}) DO UPDATE SET " +
-                    ", ".join(f"{c} = excluded.{c}" for c in updates)) if updates else " ON CONFLICT DO NOTHING"
-        db.execute(f"INSERT INTO {table} ({', '.join(names)}) VALUES ({', '.join('?' * len(names))}){conflict}",
+        qnames = ", ".join(quote_ident(c) for c in names)
+        qpk = ", ".join(quote_ident(c) for c in pk)
+        conflict = (f" ON CONFLICT({qpk}) DO UPDATE SET " +
+                    ", ".join(f"{quote_ident(c)} = excluded.{quote_ident(c)}" for c in updates)) if updates else " ON CONFLICT DO NOTHING"
+        db.execute(f"INSERT INTO {qtable} ({qnames}) VALUES ({', '.join('?' * len(names))}){conflict}",
                    [row[c] for c in names])
 
     # ---- writes -----------------------------------------------------------------------------
@@ -141,28 +150,38 @@ class Dataset:
         """Apply rows to the cache and log them. Unchanged rows are not re-logged."""
         db = self.db()
         cols, pk = self.columns(db, table)
+        qtable = quote_ident(table)
+        where = " AND ".join(f"{quote_ident(c)} = ?" for c in pk)
         events = []
-        for row in rows:
-            clean = {k: v for k, v in row.items() if k in cols}
-            if skip_unchanged:
-                current = db.execute(f"SELECT * FROM {table} WHERE " + " AND ".join(f"{c} = ?" for c in pk),
-                                     [encode(clean.get(c)) for c in pk]).fetchone()
-                if current and all(current[k] == encode(v) for k, v in clean.items()):
-                    continue
-            event = {"at": now(), "table": table, "op": "upsert", "row": clean}
-            self._apply(db, event)
-            events.append(event)
+        try:
+            for row in rows:
+                clean = {k: v for k, v in row.items() if k in cols}
+                if skip_unchanged:
+                    current = db.execute(f"SELECT * FROM {qtable} WHERE {where}",
+                                         [encode(clean.get(c)) for c in pk]).fetchone()
+                    if current and all(current[k] == encode(v) for k, v in clean.items()):
+                        continue
+                event = {"at": now(), "table": table, "op": "upsert", "row": clean}
+                self._apply(db, event)
+                events.append(event)
+            self._append(events)
+        except Exception:
+            db.rollback()
+            raise
         db.commit()
-        self._append(events)
         self._touch()
         return len(events)
 
     def delete(self, table: str, key: dict) -> None:
         event = {"at": now(), "table": table, "op": "delete", "key": key}
         db = self.db()
-        self._apply(db, event)
+        try:
+            self._apply(db, event)
+            self._append([event])
+        except Exception:
+            db.rollback()
+            raise
         db.commit()
-        self._append([event])
         self._touch()
 
     def _touch(self) -> None:
@@ -170,10 +189,20 @@ class Dataset:
         self.cache.touch()
 
     def query(self, sql: str, params: tuple = ()) -> list[dict]:
-        db = self.db()
+        self.db()
         if not re.match(r"\s*(select|with|pragma)\b", sql, re.I):
             raise SystemExit("query is read-only; write through upsert/delete so the log stays the truth")
-        return [dict(row) for row in db.execute(sql, params).fetchall()]
+        ro = sqlite3.connect(f"{self.cache.as_uri()}?mode=ro", uri=True)
+        ro.row_factory = sqlite3.Row
+        try:
+            ro.execute("PRAGMA query_only = ON")
+            return [dict(row) for row in ro.execute(sql, params).fetchall()]
+        except sqlite3.OperationalError as exc:
+            if "readonly" in str(exc).lower():
+                raise SystemExit("query is read-only; write through upsert/delete so the log stays the truth") from exc
+            raise
+        finally:
+            ro.close()
 
 
 def init(path: Path) -> None:

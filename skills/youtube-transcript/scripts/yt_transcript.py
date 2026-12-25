@@ -36,14 +36,19 @@ def ensure_dep():
     venv = os.path.join(here, ".venv")
     vpy = os.path.join(venv, "bin", "python3")
     try:
-        if not os.path.exists(vpy):
-            subprocess.run([sys.executable, "-m", "venv", venv], check=True)
-        subprocess.run(
-            [vpy, "-m", "pip", "install", "-q", "--disable-pip-version-check",
-             "--upgrade", "youtube-transcript-api"],
-            check=True,
+        has_pkg = os.path.exists(vpy) and subprocess.run(
+            [vpy, "-c", "import youtube_transcript_api"],
             capture_output=True,
-        )
+        ).returncode == 0
+        if not has_pkg:
+            if not os.path.exists(vpy):
+                subprocess.run([sys.executable, "-m", "venv", venv], check=True)
+            subprocess.run(
+                [vpy, "-m", "pip", "install", "-q", "--disable-pip-version-check",
+                 "youtube-transcript-api"],
+                check=True,
+                capture_output=True,
+            )
     except Exception as e:  # noqa: BLE001
         print(
             f"MISSING_DEP: auto-install failed ({e}). "
@@ -60,10 +65,7 @@ def video_id(s):
     s = s.strip()
     if re.fullmatch(r"[0-9A-Za-z_-]{11}", s):
         return s
-    m = re.search(r"(?:v=|/shorts/|/embed/|youtu\.be/)([0-9A-Za-z_-]{11})", s)
-    if m:
-        return m.group(1)
-    m = re.search(r"([0-9A-Za-z_-]{11})", s)  # last-ditch
+    m = re.search(r"(?:[?&]v=|/(?:shorts|embed|live|v)/|youtu\.be/)([0-9A-Za-z_-]{11})(?=$|[?&#/])", s)
     return m.group(1) if m else None
 
 

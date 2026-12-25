@@ -41,8 +41,37 @@ class DatastoreTest(unittest.TestCase):
 
     def test_query_is_read_only(self):
         ds = Dataset(self.path)
+        ds.upsert("t", [{"id": "a", "n": 1}])
         with self.assertRaises(SystemExit):
             ds.query("DELETE FROM t")
+        with self.assertRaises(SystemExit):
+            ds.query("WITH x AS (SELECT 1) DELETE FROM t WHERE id = 'a'")
+        with self.assertRaises(SystemExit):
+            ds.query("PRAGMA user_version = 9")
+        self.assertEqual(ds.query("WITH x AS (SELECT id FROM t) SELECT id FROM x"), [{"id": "a"}])
+
+    def test_quoted_keyword_identifiers_and_missing_pk(self):
+        (self.path / "schema.sql").write_text(
+            'CREATE TABLE "order" (id TEXT PRIMARY KEY, "group" TEXT);\n'
+            'CREATE TABLE nopk (id TEXT);\n')
+        ds = Dataset(self.path)
+        self.assertEqual(ds.upsert("order", [{"id": "1", "group": "alpha"}]), 1)
+        self.assertEqual(ds.upsert("order", [{"id": "1", "group": "beta"}]), 1)
+        self.assertEqual(ds.query('SELECT id, "group" FROM "order"'), [{"id": "1", "group": "beta"}])
+        ds.delete("order", {"id": "1"})
+        self.assertEqual(ds.query('SELECT id FROM "order"'), [])
+        with self.assertRaises(SystemExit):
+            ds.upsert("nopk", [{"id": "1"}])
+
+    def test_append_failure_rolls_back_cache(self):
+        ds = Dataset(self.path)
+        ds.upsert("t", [{"id": "a", "n": 1}])
+        def boom(_events):
+            raise OSError("disk full")
+        ds._append = boom
+        with self.assertRaises(OSError):
+            ds.upsert("t", [{"id": "b", "n": 2}])
+        self.assertEqual(ds.query("SELECT id FROM t"), [{"id": "a"}])
 
 
 if __name__ == "__main__":

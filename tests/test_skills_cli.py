@@ -103,7 +103,9 @@ class Sandbox(unittest.TestCase):
             os.makedirs(d, exist_ok=True)
         env = dict(os.environ)
         for key in ("CLAUDE_CONFIG_DIR", "SKILLS_ROOT", "HOST_REPO", "SKILLS_PUBLIC_URL",
-                    "SKILLS_PRIVATE_URL", "SKILLS_FETCH_INTERVAL", "GIT_DIR", "GIT_WORK_TREE"):
+                    "SKILLS_PRIVATE_URL", "SKILLS_FETCH_INTERVAL", "GIT_DIR", "GIT_WORK_TREE",
+                    "SKILLS_MACHINES", "CODEX_HOME", "ANTIGRAVITY_HOME",
+                    "ANTIGRAVITY_APP_DATA_DIR", "SKILLS_TODAY", "SKILLS_MAINTAIN_INTERVAL"):
             env.pop(key, None)
         env.update({
             "HOME": self.home, "XDG_CONFIG_HOME": os.path.join(self.home, ".config"),
@@ -295,6 +297,20 @@ class ProfileTests(Sandbox):
         self.assertIn("3 added, 0 removed", r.stdout)
         doctor = self.cli("doctor", "--repo", self.store, "--machines", self.machines)
         self.assertIn("matches nothing: category:nope", doctor.stdout)
+
+    def test_user_scope_symlinked_home_keeps_links_and_passes_doctor(self):
+        real_home = os.path.join(self.tmp, "real-home")
+        link_home = os.path.join(self.tmp, "link-home")
+        os.makedirs(real_home)
+        os.symlink(real_home, link_home)
+        self.write_machines({"scope": "user", "root": self.root, "repos": [real_home]})
+        r = self.cli("up", "--repo", real_home, "--machines", self.machines, env={"HOME": link_home})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        expected = {n: self.target(self.public, n) for n in PUBLIC_SKILLS}
+        self.assertEqual(self.links(os.path.join(real_home, ".claude", "skills")), expected)
+        doc = self.cli("doctor", "--repo", real_home, "--machines", self.machines, env={"HOME": link_home})
+        self.assertEqual(doc.returncode, 0, doc.stdout)
+        self.assertIn("doctor: ok", doc.stdout)
 
 
 class LinkSafetyTests(Sandbox):
@@ -523,6 +539,28 @@ class McpTests(Sandbox):
         with open(codex_global) as fh:
             self.assertIn("[mcp_servers.demo]", fh.read())
 
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root ignores directory modes")
+    def test_codex_manual_override_strips_managed_block_and_unwritable_reports_missing(self):
+        cli = load_cli()
+        codex_cfg = os.path.join(self.store, ".codex", "config.toml")
+        desired = {"demo": {"command": "/bin/demo"}}
+        added, missing = cli._sync_codex_mcp(codex_cfg, desired, apply=True)
+        self.assertEqual((added, missing), (["demo"], []))
+        with open(codex_cfg, "a", encoding="utf-8") as fh:
+            fh.write('\n[mcp_servers.demo]\ncommand = "/custom/demo"\n')
+        added, missing = cli._sync_codex_mcp(codex_cfg, desired, apply=True)
+        self.assertEqual((added, missing), ([], []))
+        with open(codex_cfg, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertNotIn(cli.CODEX_MCP_START, text)
+        self.assertEqual(text.count("[mcp_servers.demo]"), 1)
+        ro_dir = os.path.join(self.tmp, "ro-codex")
+        os.makedirs(ro_dir)
+        os.chmod(ro_dir, 0o555)
+        self.addCleanup(os.chmod, ro_dir, 0o755)
+        added, missing = cli._sync_codex_mcp(os.path.join(ro_dir, "config.toml"), desired, apply=True)
+        self.assertEqual((added, missing), ([], ["demo"]))
+
 
 class GuardTests(Sandbox):
     def guard(self, *paths, **kw):
@@ -627,6 +665,20 @@ class PublishTests(Sandbox):
         again = self.cli("publish", "--checkout", self.public, "-m", "noop")
         self.assertIn("nothing to publish", again.stdout)
 
+    def test_publish_lints_rarely_used_skills(self):
+        bare = self.make_remote(self.public, "skills")
+        write(os.path.join(self.public, "skills", "skillsmith", "scripts", "lint_skill.py"), FAKE_LINTER)
+        self.git(self.public, "add", "-A")
+        self.git(self.public, "commit", "-q", "-m", "linter")
+        self.git(self.public, "push", "-q")
+        head = self.git(self.public, "rev-parse", "HEAD")
+        write(os.path.join(self.public, "rarely-used", "shelved", "SKILL.md"),
+              "---\nname: shelved\ndescription: Does shelved.\n---\nLINT-FAIL\n")
+        r = self.cli("publish", "--checkout", self.public, "-m", "Add shelved")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("lint failed: shelved", r.stderr)
+        self.assertEqual(self.git(bare, "rev-parse", "main"), head)
+
     def test_private_checkout_publishes_without_the_public_guard(self):
         bare = self.make_remote(self.private, "skills-private")
         self.add_skill(self.private, "mailer", "Write from " + EMAIL + ".\n")
@@ -651,6 +703,27 @@ class DoctorTests(Sandbox):
         self.assertEqual(report["checkouts"]["public"]["dirty"], 1)
         self.assertTrue(any("dirty" in p for p in report["problems"]))
         self.assertTrue(any("missing link" in p and "web-extract" in p for p in report["problems"]))
+
+    def test_doctor_reports_stale_stubs_and_missing_codex_agy_mcp_without_claude(self):
+        os.makedirs(os.path.join(self.public, "rarely-used"), exist_ok=True)
+        os.rename(os.path.join(self.public, "skills", "system-diagram"),
+                  os.path.join(self.public, "rarely-used", "system-diagram"))
+        self.up()
+        # Disabling the shelved skill without re-running `up` leaves a stale stub.
+        self.write_machines({"root": self.root, "disable": ["system-diagram"]})
+        doc = json.loads(self.cli("doctor", "--json", "--repo", self.store, "--machines", self.machines).stdout)
+        self.assertTrue(any("stale" in p and "system-diagram" in p for p in doc["problems"]))
+        # Without `claude` on PATH, missing Codex/Antigravity MCP servers remain problems, not warnings.
+        write(os.path.join(self.private, "mcp", "servers.json"), json.dumps({"demo": {"command": "/bin/demo"}}))
+        self.write_machines({"root": self.root, "private": True, "mcp": ["demo"]})
+        os.unlink(os.path.join(self.fakebin, "claude"))
+        r = self.cli("doctor", "--json", "--repo", self.store, "--machines", self.machines,
+                     env={"PATH": self.fakebin + os.pathsep + "/usr/bin:/bin"})
+        self.assertEqual(r.returncode, 1)
+        rep = json.loads(r.stdout)
+        self.assertTrue(any("demo (codex)" in p for p in rep["problems"]))
+        self.assertTrue(any("demo (antigravity)" in p for p in rep["problems"]))
+        self.assertTrue(any("mcp demo not registered" in w for w in rep["warnings"]))
 
 
 
@@ -781,6 +854,17 @@ class PullFlowTests(Sandbox):
         self.add_skill(self.public, "leaky", "Mail " + EMAIL + ".\n")
         self.git(self.public, "add", "-A")
         self.git(self.public, "commit", "-q", "-m", "leak")
+        r = self.up("--wait")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("fail the guard", r.stderr)
+        self.assertEqual(self.git(bare, "rev-parse", "main"), head)
+
+    def test_unpushed_non_ascii_filename_is_guarded(self):
+        bare = self.make_remote(self.public, "skills")
+        head = self.git(bare, "rev-parse", "main")
+        write(os.path.join(self.public, "skills", "handoff", "caf\u00e9.md"), "Mail " + EMAIL + ".\n")
+        self.git(self.public, "add", "-A")
+        self.git(self.public, "commit", "-q", "-m", "leak in non-ascii file")
         r = self.up("--wait")
         self.assertEqual(r.returncode, 0)
         self.assertIn("fail the guard", r.stderr)
@@ -1134,6 +1218,12 @@ class FindTests(Sandbox):
         self.assertFalse(cli.term_hits("plan", "ong6/groundplane library"))
         self.assertFalse(cli.term_hits("ui", "build the suite"))
 
+    def test_private_false_excludes_private_checkout(self):
+        self.write_machines({"root": self.root, "private": False})
+        hits = {e["name"] for e in json.loads(self.find("--json", "--limit", "50").stdout)}
+        self.assertNotIn("cv", hits)
+        self.assertIn("web-extract", hits)
+
 
 class AntigravitySkillsManifestTests(Sandbox):
     def test_project_and_user_scope_sync_preserve_foreign_and_unlink(self):
@@ -1191,6 +1281,17 @@ class AntigravitySkillsManifestTests(Sandbox):
         self.assertTrue(os.path.isfile(proj_manifest))
         self.cli("unlink", "--repo", self.store, "--machines", self.machines)
         self.assertFalse(os.path.exists(proj_manifest))
+
+    def test_foreign_empty_manifest_is_preserved_and_doctor_clean(self):
+        self.write_machines({"root": self.root, "private": False, "scope": "project"})
+        home_manifest = os.path.join(self.home, ".gemini", "config", "skills.json")
+        write(home_manifest, "{}\n")
+        self.up()
+        self.assertTrue(os.path.isfile(home_manifest))
+        doc = self.cli("doctor", "--repo", self.store, "--machines", self.machines)
+        self.assertEqual(doc.returncode, 0, doc.stdout)
+        self.cli("unlink", "--repo", self.store, "--machines", self.machines)
+        self.assertTrue(os.path.isfile(home_manifest))
 
 
 if __name__ == "__main__":

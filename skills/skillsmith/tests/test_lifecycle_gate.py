@@ -305,6 +305,19 @@ class LifecycleGateTests(unittest.TestCase):
         manifest["terminal_action"] = "continue"
         self.assertEqual("continue", gate.validate(manifest, self.root)["terminal_action"])
 
+    def test_cli_accepts_manifest_outside_evidence_root(self):
+        import subprocess
+        import sys
+        with tempfile.TemporaryDirectory() as other:
+            manifest_path = Path(other) / "lifecycle.json"
+            manifest_path.write_text(json.dumps(self.manifest(("keep",))), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "--manifest", str(manifest_path), "--evidence-root", str(self.root)],
+                capture_output=True, text=True,
+            )
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("activate_candidate", json.loads(result.stdout)["terminal_action"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,7 @@ The page mounts the bundle on <div id="root">. Stdlib only.
 import argparse
 import html
 import pathlib
+import re
 
 
 def main():
@@ -16,8 +17,8 @@ def main():
     parser.add_argument("out")
     parser.add_argument("--title", default="Deck")
     args = parser.parse_args()
-    js = pathlib.Path(args.js).read_text(encoding="utf-8").replace("</script", "<\\/script")
-    css = pathlib.Path(args.css).read_text(encoding="utf-8").replace("</style", "<\\/style")
+    js = re.sub(r"</(script)", r"<\\/\1", pathlib.Path(args.js).read_text(encoding="utf-8"), flags=re.I)
+    css = re.sub(r"</(style)", r"<\\/\1", pathlib.Path(args.css).read_text(encoding="utf-8"), flags=re.I)
     page = (
         "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"

@@ -51,7 +51,9 @@ from pathlib import Path
 home = os.environ.get("SKILLS_HOME")
 root = os.environ.get("HOST_REPO") or subprocess.run(["git", "rev-parse", "--show-toplevel"],
     stdout=subprocess.PIPE, universal_newlines=True, check=True).stdout.strip()
-scripts = (Path(home) / "skills" if home else Path(root) / ".claude" / "skills") / "datastore" / "scripts"
+candidates = ([Path(home) / t / "datastore" / "scripts" for t in ("skills", "rarely-used")]
+              if home else [Path(root) / ".claude" / "skills" / "datastore" / "scripts"])
+scripts = next((p for p in candidates if (p / "datastore.py").is_file()), candidates[0])
 sys.path.insert(0, str(scripts))
 from datastore import Dataset
 ds = Dataset("<domain>/db")

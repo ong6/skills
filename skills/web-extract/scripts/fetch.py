@@ -123,7 +123,7 @@ def robots_allows(client, url: str, ua: str) -> tuple[bool, str]:
         r = client.get(r_url, follow_redirects=True, headers={"User-Agent": ua})
     except httpx.HTTPError:
         return False, f"could not fetch {r_url} (connection issue)"
-    if r.status_code in (401, 403):
+    if r.status_code in (401, 403) or r.status_code >= 500:
         return False, f"{r_url} returned {r.status_code}; treating autonomous fetching as not allowed"
     if 400 <= r.status_code < 500:
         return True, ""
@@ -163,6 +163,9 @@ def main() -> int:
         except httpx.HTTPError as e:
             print(f"VERDICT: error\nHINT: failed to fetch {a.url}: {e!r}", file=sys.stderr)
             return 2
+        if blocked_host(str(r.url)):
+            print("VERDICT: blocked\nHINT: LinkedIn and Reddit are off-limits even for manual requests or --ignore-robots.", file=sys.stderr)
+            return 1
         if r.status_code >= 400:
             print(f"VERDICT: error\nHINT: {a.url} returned status {r.status_code}", file=sys.stderr)
             return 2

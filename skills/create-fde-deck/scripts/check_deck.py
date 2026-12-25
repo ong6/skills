@@ -222,7 +222,7 @@ def figures(text):
     return found
 
 
-SEPARATORS = re.compile(r"[,;:—]|(?<!\d)\s[–-]\s")
+SEPARATORS = re.compile(r",(?!\d)|[;:—]|(?<!\d)\s[–-]\s")
 APPOSITIVE = re.compile(r",\s+(?:one|two|three|four|each|both|all|most|some)\s+(?:a|an|the|of|is|are|for)\b", re.I)
 HEAD_FIGURE = re.compile(r"\d+(?:\.\d+)?\s?(?:%|h\b|hrs?\b|min\b|days?\b|weeks?\b)|[£$€¥]\s?\d")
 
@@ -270,7 +270,7 @@ TIME_ANCHOR = re.compile(r"\b(?:When|Date|By):|\b\d+\s+(?:days?|weeks?|months?)\
 ARITHMETIC = re.compile(r"[×÷=]|\d\s+x\s+\d|\bbreak[- ]?even\b|\bnet\b|\brun-?rate\b|\bpays? back\b", re.I)
 CASH = re.compile(r"\bcash\b|\bcapacity\b|\breleased\b|\bfreed\b|\bfree up\b|\bbudget saving\b", re.I)
 YEARLY = re.compile(r"\ba year\b|\bper year\b|/\s?y(?:ea)?r\b|\bannual|\byearly\b", re.I)
-RANGE = re.compile(r"([£$€¥]?\d+(?:\.\d+)?%?)\s*(?:[–-]|to)\s*([£$€¥]?\d+(?:\.\d+)?%?)(?![\d.]*\s?[kKmM]\b)")
+RANGE = re.compile(r"([£$€¥]?\d+(?:,\d{3})*(?:\.\d+)?%?)\s*(?:[–-]|to)\s*([£$€¥]?\d+(?:,\d{3})*(?:\.\d+)?%?)(?![\d.,]*\s?[kKmM]\b)")
 COUNT = re.compile(r"(?<![£$€¥\d.,])\d{1,3}(?:,\d{3})+(?![\d%])|(?<![£$€¥\d.,])\d{3,}(?![\d%.,])")
 
 
@@ -320,7 +320,8 @@ def room_checks(front, slides, visible_all, shapes, appendix_at, scope, flags, n
     pilot = {norm(c) for t in visible_all for ln in t.splitlines() if re.search(r"\bpilot\b", ln, re.I)
              and re.search(r"\bvolume\b|a month|per month|a week", ln, re.I) for c in COUNT.findall(ln)}
     scope_terms = words(scope.group(1)) if scope else set()
-    nets = [ln for ln in slide.splitlines() if re.search(r"\bnet\b", ln, re.I) and MONEY.search(ln)]
+    nets = [ln for ln in slide.splitlines()
+            if not ln.lstrip().startswith("#") and re.search(r"\bnet\b", ln, re.I) and MONEY.search(ln)]
     for ln in nets:
         bases = {norm(c) for c in COUNT.findall(MONEY.sub(" ", ln))}
         names_scope = scope_terms and len(scope_terms & words(ln)) >= max(1, round(len(scope_terms) * 0.6))

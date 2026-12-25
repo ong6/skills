@@ -74,7 +74,9 @@ def toggle_local(base, mode):
         if r.returncode:
             sys.exit("mcp_toggle: claude mcp add failed: " + (r.stderr or r.stdout).strip())
     if mode == "off" and present:
-        run("remove", "-s", "local", NAME)
+        r = run("remove", "-s", "local", NAME)
+        if r.returncode:
+            sys.exit("mcp_toggle: claude mcp remove failed: " + (r.stderr or r.stdout).strip())
     return mode
 
 
