@@ -63,7 +63,9 @@ equal this host's (`os`, `model`, `hostname` prefix, `wsl`, `user`):
   `<repo>/.agents/plugins/`), and removes our links and owned manifest entries from home.
   `scope: user` links into `~/.claude/skills` and `~/.agents/skills`, syncs
   `~/.gemini/config/skills.json`, and registers MCP servers globally (Claude user scope,
-  `~/.codex/config.toml`, `~/.gemini/config/mcp_config.json`) instead.
+  `~/.codex/config.toml`, `~/.gemini/config/mcp_config.json`) instead. A git-tracked
+  `<repo>/.codex/config.toml` is shared by every machine, so it is never rewritten: servers it
+  lacks are reported by `up` and `doctor`, and you add them by hand.
 - `root` holds the checkouts `<root>/skills` and `<root>/skills-private` (default `~/Sideproject`). <!-- public-guard: allow -->
 - `enable` and `disable` take skill names, globs and `category:<key>`.
 - `readonly: true` is for a machine that can read the checkouts but never push them (an agent user on a

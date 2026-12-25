@@ -1321,15 +1321,18 @@ def register_mcp(ctx, apply=True):
             _record_added(name)
         for name in agy_missing:
             result.missing.append((repo, "{} (antigravity)".format(name)))
-        # Codex project config
+        # Codex project config. A git-tracked one is shared by every machine, so one machine's
+        # profile must not rewrite it (that dirties the clone and blocks pulls): report only.
         codex_path = os.path.join(repo, ".codex", "config.toml")
-        codex_added, codex_missing = _sync_codex_mcp(codex_path, desired, apply=apply)
-        if os.path.isfile(codex_path) and not _is_git_tracked(repo, os.path.join(".codex", "config.toml")):
+        codex_tracked = _is_git_tracked(repo, os.path.join(".codex", "config.toml"))
+        codex_added, codex_missing = _sync_codex_mcp(codex_path, desired, apply=apply and not codex_tracked)
+        if os.path.isfile(codex_path) and not codex_tracked:
             excludes.append("/.codex/config.toml")
         for name in codex_added:
             _record_added(name)
         for name in codex_missing:
-            result.missing.append((repo, "{} (codex)".format(name)))
+            result.missing.append((repo, "{} ({})".format(
+                name, "codex: add it to the git-tracked .codex/config.toml" if codex_tracked else "codex")))
         if apply and excludes:
             _write_mcp_exclude(repo, excludes)
     return result
@@ -2096,6 +2099,8 @@ def status_line(ctx, plan, result, mcp):
         parts.append("mcp added: " + ", ".join(sorted(set(mcp.added))))
     if mcp.failed:
         parts.append("mcp failed: " + ", ".join(sorted(set(mcp.failed))))
+    if mcp.missing:
+        parts.append("mcp missing: " + ", ".join(sorted(set(name for _, name in mcp.missing))))
     return " · ".join(parts)
 
 

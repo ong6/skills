@@ -521,6 +521,48 @@ class McpTests(Sandbox):
         second = self.up()
         self.assertNotIn("mcp added", second.stdout)
 
+    def test_project_scope_never_rewrites_a_tracked_codex_config(self):
+        write(os.path.join(self.private, "mcp", "servers.json"), json.dumps({
+            name: {"command": "/bin/" + name} for name in ("playwright", "cua", "extra")}))
+        cli = load_cli()
+        codex_cfg = os.path.join(self.store, ".codex", "config.toml")
+        write(codex_cfg, "\n".join([
+            "[mcp_servers.playwright]", 'command = "/custom/playwright"', "", cli.CODEX_MCP_START,
+            "[mcp_servers.cua]", 'command = "/committed/cua"', cli.CODEX_MCP_END]) + "\n")
+        self.git(self.store, "add", ".codex/config.toml")
+        self.git(self.store, "commit", "-q", "-m", "codex config")
+        with open(codex_cfg, "rb") as fh:
+            before = fh.read()
+        for names, missing in ((["playwright"], None), (["playwright", "cua"], None),
+                               (["playwright", "extra"], "extra")):
+            self.write_machines({"scope": "project", "root": self.root, "private": True, "mcp": names})
+            for _ in range(2):
+                r = self.up()
+                self.assertEqual(r.returncode, 0, r.stderr)
+                with open(codex_cfg, "rb") as fh:
+                    self.assertEqual(fh.read(), before, names)
+                self.assertEqual(self.git(self.store, "status", "--porcelain", "--untracked-files=no"), "")
+                if missing:
+                    self.assertIn("mcp missing: {} (codex: add it to the git-tracked".format(missing), r.stdout)
+                else:
+                    self.assertNotIn("mcp missing", r.stdout)
+        doctor = self.cli("doctor", "--repo", self.store, "--machines", self.machines)
+        self.assertIn("mcp extra (codex: add it to the git-tracked", doctor.stdout)
+
+    def test_project_scope_still_manages_an_untracked_codex_config(self):
+        write(os.path.join(self.private, "mcp", "servers.json"), json.dumps({
+            name: {"command": "/bin/" + name} for name in ("playwright", "cua")}))
+        codex_cfg = os.path.join(self.store, ".codex", "config.toml")
+        for names in (["playwright", "cua"], ["playwright"]):
+            self.write_machines({"scope": "project", "root": self.root, "private": True, "mcp": names})
+            r = self.up()
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with open(codex_cfg, encoding="utf-8") as fh:
+                text = fh.read()
+            self.assertIn("[mcp_servers.playwright]", text)
+            self.assertEqual("[mcp_servers.cua]" in text, "cua" in names)
+        self.assertNotIn(".codex", self.git(self.store, "status", "--porcelain"))
+
     def test_user_scope_registers_global_claude_codex_and_antigravity(self):
         write(os.path.join(self.private, "mcp", "servers.json"), json.dumps({
             "demo": {"command": "{store}/bin/demo", "args": ["mcp"]},
