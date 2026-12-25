@@ -360,6 +360,8 @@ class Context(object):
         # A repo at $HOME would make a project link dir equal a home dir; never guard it away.
         repo_real = set(os.path.realpath(d) for d in self.repo_dirs)
         self.guard_home_dirs = [d for d in self.home_dirs if os.path.realpath(d) not in repo_real]
+        home_real = set(os.path.realpath(d) for d in self.home_dirs)
+        self.guard_repo_dirs = [d for d in self.repo_dirs if os.path.realpath(d) not in home_real]
         self.agy_home_manifest = os.path.join(home(), ".gemini", "config", "skills.json")
         self.agy_repo_manifests = [os.path.join(r, AGY_SKILLS_RELPATH) for r in self.live_repos]
         agy_repo_real = set(os.path.realpath(p) for p in self.agy_repo_manifests)
@@ -884,7 +886,7 @@ def _sync_agy_skills_json(path, desired, owner, result=None, create=True, apply=
         new_data.pop("entries", None)
 
     if not new_entries and not new_data:
-        if not exists or (not owned and data):
+        if not exists or not owned:
             return False, False
         if apply:
             try:
@@ -943,9 +945,8 @@ def do_link(ctx, plan=None):
         else:
             for d in ctx.home_dirs:
                 sync_dir(d, plan.selected, owner, result, stubs=plan.stubbed)
-            for d in ctx.repo_dirs:
-                if d not in ctx.home_dirs:
-                    sync_dir(d, {}, owner, result, create=False, quiet=True)
+            for d in ctx.guard_repo_dirs:
+                sync_dir(d, {}, owner, result, create=False, quiet=True)
             _sync_agy_skills_json(ctx.agy_home_manifest, agy_entries, owner, result, create=True)
             for mpath in ctx.agy_repo_manifests:
                 if os.path.realpath(mpath) != os.path.realpath(ctx.agy_home_manifest):
@@ -1011,6 +1012,7 @@ def load_servers(ctx):
 class McpResult(object):
     def __init__(self):
         self.added, self.failed, self.undefined, self.missing = [], [], [], []
+        self.missing_no_claude = []
         self.no_claude = False
 
 
@@ -1134,14 +1136,23 @@ def _sync_codex_mcp(path, desired, apply=True):
         managed[name] = spec
         if not _codex_has_server(path, name, ignore_managed=False):
             missing.append(name)
-    if not apply or not managed:
+    if not apply:
+        return added, missing
+    if not managed:
+        try:
+            if os.path.isfile(path):
+                with open(path, encoding="utf-8") as fh:
+                    if CODEX_MCP_START in fh.read():
+                        _write_fenced_block(path, CODEX_MCP_START, CODEX_MCP_END, [])
+        except (OSError, UnicodeError):
+            pass
         return added, missing
     try:
         changed = _write_fenced_block(path, CODEX_MCP_START, CODEX_MCP_END, _format_codex_mcp_block(managed))
         if changed:
             added.extend(missing)
     except OSError:
-        pass
+        return [], missing
     return added, []
 
 
@@ -1256,7 +1267,7 @@ def register_mcp(ctx, apply=True):
                 continue
             if not claude:
                 result.no_claude = True
-                result.missing.append((home(), name))
+                result.missing_no_claude.append((home(), name))
                 continue
             if not apply:
                 result.missing.append((home(), name))
@@ -1290,7 +1301,7 @@ def register_mcp(ctx, apply=True):
                 continue
             if not claude:
                 result.no_claude = True
-                result.missing.append((repo, name))
+                result.missing_no_claude.append((repo, name))
                 continue
             got = run([claude, "mcp", "get", name], cwd=repo, timeout=20)
             if got is not None and got.returncode == 0:
@@ -2184,7 +2195,7 @@ def cmd_doctor(args):
         if repo not in ctx.live_repos:
             warnings.append("repo not found: " + short(repo))
     active = ctx.repo_dirs if ctx.scope == "project" else ctx.home_dirs
-    guarded = ctx.guard_home_dirs if ctx.scope == "project" else [d for d in ctx.repo_dirs if d not in ctx.home_dirs]
+    guarded = ctx.guard_home_dirs if ctx.scope == "project" else ctx.guard_repo_dirs
     for d in active:
         entry = {"ok": 0, "missing": [], "conflicts": [], "stale": [], "dangling": []}
         report["links"][d] = entry
@@ -2199,6 +2210,8 @@ def cmd_doctor(args):
         for name in sorted(os.listdir(d)) if os.path.isdir(d) else []:
             path = os.path.join(d, name)
             if not os.path.islink(path):
+                if owner.owns_stub(path) and name not in plan.stubbed and name not in plan.selected:
+                    entry["stale"].append(name)
                 continue
             if not os.path.exists(path):
                 if owner.owns(path):
@@ -2257,7 +2270,9 @@ def cmd_doctor(args):
     for name in mcp.undefined:
         warnings.append("mcp {} is not defined in {}".format(name, short(os.path.join(ctx.private, "mcp", "servers.json"))))
     for repo, name in mcp.missing:
-        (warnings if mcp.no_claude else problems).append("mcp {} not registered for {}".format(name, short(repo)))
+        problems.append("mcp {} not registered for {}".format(name, short(repo)))
+    for repo, name in mcp.missing_no_claude:
+        warnings.append("mcp {} not registered for {}".format(name, short(repo)))
     fetched, attempted = mtime(stamp("fetched")), mtime(stamp("attempted"))
     report["fetched"], report["attempted"] = fetched, attempted
     report["maintained"] = mtime(stamp("maintained"))
@@ -2642,8 +2657,9 @@ def changed_paths(checkout, upstream):
                     i += 1  # rename source follows
             i += 1
     if upstream:
-        diff = git_out(checkout, "diff", "--name-only", "@{u}...HEAD")
-        paths.update(p for p in (diff or "").splitlines() if p)
+        r = git(checkout, "diff", "--name-only", "-z", "@{u}...HEAD")
+        if r is not None and r.returncode == 0:
+            paths.update(p for p in r.stdout.split("\0") if p)
     return paths
 
 
@@ -2691,20 +2707,25 @@ def save_checkout(checkout, message=None):
                 lines.append("guard hits in the public checkout; fix them (or mark a deliberate line "
                              "with `{}`)".format(ALLOW_MARKER))
                 return "guard", lines
-        skills = [s for s in changed_skills(checkout, paths)
-                  if os.path.isfile(os.path.join(checkout, CORE, s, "SKILL.md"))]
+        skill_dirs = []
+        for s in changed_skills(checkout, paths):
+            for tier in TIERS:
+                candidate = os.path.join(checkout, tier, s)
+                if os.path.isfile(os.path.join(candidate, "SKILL.md")):
+                    skill_dirs.append((s, candidate))
         linter = find_linter(checkout)
-        if skills and linter:
+        if skill_dirs and linter:
             failed = []
-            for name in skills:
-                r = run([sys.executable, linter, os.path.join(checkout, CORE, name)], timeout=120)
+            for name, skill_dir in skill_dirs:
+                r = run([sys.executable, linter, skill_dir], timeout=120)
                 if r is None or r.returncode != 0:
-                    failed.append(name)
+                    if name not in failed:
+                        failed.append(name)
                     lines.append((r.stderr or r.stdout if r is not None else "lint timed out").rstrip())
             if failed:
                 lines.append("lint failed: " + ", ".join(failed))
                 return "lint", lines
-        elif skills:
+        elif skill_dirs:
             lines.append("skillsmith linter not found; lint skipped")
         if dirty:
             for step in (["add", "-A"], ["commit", "--quiet", "-m", message or auto_message(checkout, paths)]):
@@ -2933,7 +2954,7 @@ def score_entry(entry, terms, phrase):
 def cmd_find(args):
     if getattr(args, "machines", None):
         ctx = Context(args)
-        checkouts = [ctx.public, ctx.private]
+        checkouts = ctx.checkouts()
     else:
         checkouts = list(own_checkouts())
     entries = find_entries(checkouts) + project_entries(checkouts)

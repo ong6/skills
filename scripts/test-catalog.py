@@ -127,7 +127,8 @@ class CatalogTests(unittest.TestCase):
 
     def test_bad_catalog_types_fail_without_traceback(self):
         for data in (None, [], {"categories": {}}, {"categories": [None]},
-                     {"categories": [], "skill_summaries": ["example"]}):
+                     {"categories": [], "skill_summaries": ["example"]},
+                     {"categories": [], "skill_summaries": {}, "pinned": [{}]}):
             with self.subTest(data=data):
                 (self.root / "catalog.yaml").write_text(yaml.safe_dump(data))
                 self.assert_rejected_unchanged()

@@ -140,7 +140,7 @@ def main():
     for skill, summary in summaries.items():
         require_text(summary, f"summary for {skill}")
     pinned = cat.get("pinned", [])
-    if not isinstance(pinned, list) or any(p not in on_disk for p in pinned):
+    if not isinstance(pinned, list) or any(not isinstance(p, str) or p not in on_disk for p in pinned):
         sys.exit(f"catalog.yaml: pinned must list skills that exist, got {pinned!r}")
     if any(tier_of[p] != "skills" for p in pinned):
         sys.exit("catalog.yaml: a pinned skill must stay in skills/")

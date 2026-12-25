@@ -31,7 +31,7 @@ A single-file, stdlib-only Python CLI (3.7+). It never starts a model session.
 
 | Command | Does |
 |---|---|
-| `up --repo R --machines M [--hook claude\|codex] [--wait]` | match the profile; clone missing checkouts and run the pull flow in the background; link; register Claude local-scope MCP servers; print one status line (plus `reloadSkills` hook output when links changed) |
+| `up --repo R --machines M [--hook claude\|codex\|agy\|antigravity] [--wait]` | match the profile; clone missing checkouts and run the pull flow in the background; link and sync Antigravity `skills.json` manifests; register MCP servers for Claude, Codex and Antigravity (local/project or user scope); print one status line (plus `reloadSkills` hook output when links changed) |
 | `link` / `unlink --repo R --machines M` | create the enabled links and remove stale ones / remove every link into the checkouts |
 | `doctor --repo R --machines M [--json]` | report profile, links, dangling links, dirty checkouts, shelf, usage, last fetch; exit 1 on problems |
 | `autosync --repo R --machines M` | for a Stop hook: publish every dirty or unpushed checkout with a generated message; exit 2 when the agent must fix a guard hit, lint failure or conflict |
@@ -57,9 +57,13 @@ equal this host's (`os`, `model`, `hostname` prefix, `wsl`, `user`):
              "mcp": []}}]}
 ```
 
-- `scope: project` links into `<repo>/.claude/skills` and `<repo>/.agents/skills` for `--repo` and
-  each of `repos`, and removes our links from `~/.claude/skills` and `~/.agents/skills`.
-  `scope: user` links into those two home folders instead.
+- `scope: project` links into `<repo>/.claude/skills` and `<repo>/.agents/skills` (and syncs
+  `<repo>/.agents/skills.json` for Antigravity) for `--repo` and each of `repos`, registers MCP
+  servers per repo (Claude local scope, Codex `<repo>/.codex/config.toml`, Antigravity
+  `<repo>/.agents/plugins/`), and removes our links and owned manifest entries from home.
+  `scope: user` links into `~/.claude/skills` and `~/.agents/skills`, syncs
+  `~/.gemini/config/skills.json`, and registers MCP servers globally (Claude user scope,
+  `~/.codex/config.toml`, `~/.gemini/config/mcp_config.json`) instead.
 - `root` holds the checkouts `<root>/skills` and `<root>/skills-private` (default `~/Sideproject`). <!-- public-guard: allow -->
 - `enable` and `disable` take skill names, globs and `category:<key>`.
 - `readonly: true` is for a machine that can read the checkouts but never push them (an agent user on a
@@ -89,8 +93,8 @@ again before they leave. A dirty tree is left to `autosync`, which commits it fi
 | `skills/<name>` | yes | the core set |
 | `rarely-used/<name>` | as a stub | skills nobody used for 30 days; still callable by name, found by `find` |
 
-Once a day the background sync records which skills this machine's Claude Code and Codex
-transcripts used, in `usage/<machine>.json` in the private checkout. It then runs `tidy`. A core
+Once a day the background sync records which skills this machine's Claude Code, Codex and
+Antigravity transcripts used, in `usage/<machine>.json` in the private checkout. It then runs `tidy`. A core
 skill moves to `rarely-used/` when no machine used it in 30 days, it arrived in core more than 30
 days ago, and there is a month of usage data. Pinned skills (`pinned:` in `catalog.yaml`) and
 skills that a staying skill names in backticks stay put. A shelved skill used again on any machine
