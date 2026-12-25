@@ -23,6 +23,7 @@ lenses. Never score your own work and call it independent.
 | Target | every member scores every metric 8/10 or higher | "aim for 9", "9.5 in every category" |
 | Rounds | at most 3 (one round = one full review pass; a fresh pass after fixes is a new round) | "up to 5 rounds", "until it passes" (confirm an unbounded climb first) |
 | Members | 3 | "use 2", "add a security reviewer" |
+| Providers | same provider and model as the coordinator | "mix providers", "cross-model council", or user names another model |
 | Mode | review then fix between rounds | "review only" or "just score it": one round, no edits |
 
 ## Procedure
@@ -40,7 +41,8 @@ Copy this checklist into the reply and tick it off as you go:
    the most recent deliverable unless named. If it's unclear between two, take the latest and say
    so in one line. What counts as evidence depends on the project:
    - UI: screenshots of the real running app in every state that matters (light and dark, empty,
-     error, narrow).
+     error, narrow), saved as durable `.png` files at immutable absolute paths so fresh reviewers
+     can inspect them directly. Tear down any temporary server or browser tab at step 6.
    - Code: the diff plus test, lint and benchmark output.
    - A draft or plan: the exact text plus what it has to achieve.
 
@@ -63,11 +65,16 @@ Copy this checklist into the reply and tick it off as you go:
    measured number beats any opinion on that metric. Freeze the rubric: changing it mid-climb moves
    the goalposts. If it has to change, say so and restart the round count.
 4. **Score a round.** Spawn fresh members with the host's native subagent mechanism, in parallel,
-   with no inherited conversation; never reuse a member from an earlier round. Pass only the brief,
-   the lens, the exact version under review (verbatim or an immutable path), v0, the references
-   and, after round 1, the frozen rubric. Never pass your reasoning or earlier feedback. If the host
-   can't give fresh subagents, say so and stop; don't fall back to self-review or launch another AI
-   CLI. Member prompt:
+   with no inherited conversation; never reuse a member from an earlier round. Stay on the
+   coordinator's current provider and model unless the user explicitly asked to mix providers or
+   named another model. If running inside a multi-provider orchestrator (e.g. T3 Code), use
+   cross-provider delegation only when asked; otherwise use native same-provider subagents, keep
+   read-only reviewers on the shared working tree (`isolation: "shared"`), start fresh tasks per
+   round (never continue a prior round's thread), and wait for async completions without polling.
+   Pass only the brief, the lens, the exact version under review (verbatim or an immutable path),
+   v0, the references and, after round 1, the frozen rubric. Never pass your reasoning or earlier
+   feedback. If the host can't give fresh subagents, say so and stop; don't fall back to
+   self-review or launch another AI CLI. Member prompt:
 
    ```text
    You are an independent reviewer with this lens: {lens}. Do not edit files, launch agents or rewrite the work. Read-only checks (running tests, linters, opening links, taking screenshots) are allowed.
