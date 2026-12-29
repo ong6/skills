@@ -1,20 +1,19 @@
 ---
 name: council
 description: >-
-  Explicit-only. Put a deliverable (UI, code, draft, plan, design) through a council of fresh
-  reviewer subagents that pick their own metrics, score it out of 10 against references, and drive
-  fix-and-rescore rounds until every member meets the target and every stated constraint (default
-  8/10, at most 3 rounds). Use only when the user says "council", "use the council" or "put this
-  through the council". Not for a single quick edit, an ordinary PR or diff review,
-  or feedback about agent behaviour (feedback-loop).
+  Use only when the user asks to run a "council" or to "hill climb", "hill-climb" or "hillclimb"
+  a deliverable (UI, code, draft, plan, design). A bare command targets the latest deliverable.
+  Fresh reviewers score against references, then fixes and rescoring repeat up to 3 rounds
+  (default target 8/10 on every metric with every constraint met). Do not use for questions about the
+  skill, explaining or implementing hill climbing algorithms, outdoor climbs, routine edits,
+  ordinary PR reviews or feedback about agent behaviour (feedback-loop).
 ---
 
 # Council
 
-A hill climb with no programmatic scorer: several fresh reviewers score the work, you fix what they
-flag, and fresh reviewers score it again. Variety comes from giving each member a different lens
-and a clean context. On a single-model host that's the only source of variety, so don't skip the
-lenses. Never score your own work and call it independent.
+Several fresh reviewers score the work, you fix what they flag, and fresh reviewers score it
+again. Give each member a different lens and a clean context. On a single-model host these are
+the only sources of variety. Never score your own work and call it independent.
 
 ## Settings
 
@@ -43,7 +42,11 @@ Copy this checklist into the reply and tick it off as you go:
    - UI: screenshots of the real running app in every state that matters (light and dark, empty,
      error, narrow), saved as durable `.png` files at immutable absolute paths so fresh reviewers
      can inspect them directly. Tear down any temporary server or browser tab at step 6.
-   - Code: the diff plus test, lint and benchmark output.
+     For a shared component, include the screen where people use it. For motion, compare the
+     same frames or interaction before and after. A still of the end state cannot show a jump.
+   - Code: the diff plus test, lint and benchmark output. For example, a replay can look
+     convincing while marking the wrong event. Check the marks against labelled clips and show
+     results per clip so the average cannot hide a failure.
    - A draft or plan: the exact text plus what it has to achieve.
 
    Snapshot the starting version (v0) and collect a **reference**: a competitor, the best-in-class
@@ -120,6 +123,8 @@ never changed. So:
 | Putting council scores in a PR or status update as proof of quality | Describe what changed; label any scores as AI-reviewer opinion |
 | Judged scores overriding a measured number | The measured number wins; flag the disagreement |
 | A high score cancelling a broken constraint | The version doesn't pass; fix the constraint first |
+| "It passed on mobile" from an emulator alone | "Emulator passed. Physical phone unknown." If the brief requires a phone, acceptance stays open. |
+| "The shipped build scored 8" after a later fix | "Round 3 scored build A. Build B fixed focus and passed the keyboard test. B is unscored." |
 | Adding rounds silently because 9 is close to 10 | Stop at the bound; say what more rounds would buy. Each extra half point tends to cost several times more rounds than the last |
 
 The user's own eye is the final judge. If the work clears the target but the user still thinks
