@@ -28,7 +28,7 @@ jobs:
       - name: web-extract tests (offline; the extractor is stubbed)
         run: python3 skills/web-extract/tests/test_fetch.py
       - name: datastore tests
-        run: python3 rarely-used/datastore/scripts/test_datastore.py
+        run: python3 */datastore/scripts/test_datastore.py
       - name: Public-safety guard
         run: python3 bin/skills guard skills/ && python3 bin/skills guard .
       - name: Lint every skill (skillsmith linter, when present)
