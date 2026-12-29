@@ -137,7 +137,7 @@ CI fails when they drift.
 | [`youtube-transcript`](skills/youtube-transcript/SKILL.md) | Fetch clean captions from a YouTube video. |
 | [`save-video`](rarely-used/save-video/SKILL.md) _(rarely used)_ | File a YouTube video as a searchable note with takeaways, category and tags. |
 | [`datastore`](skills/datastore/SKILL.md) | Keep structured records as append-only JSONL with a local SQLite cache for SQL. |
-| [`council`](skills/council/SKILL.md) | Hill climb a deliverable with fresh reviewers, fixes and rescoring against a fixed rubric. |
+| [`council`](skills/council/SKILL.md) | Hill climb a deliverable using benchmarks, fresh reviewers or both. Keep verified improvements. |
 | [`write-a-brief`](rarely-used/write-a-brief/SKILL.md) _(rarely used)_ | Write or tighten a one-to-two-page brief for a meeting with a professional, quotes included. |
 | [`markdown-to-pdf`](rarely-used/markdown-to-pdf/SKILL.md) _(rarely used)_ | Turn a Markdown note into a checked, print-ready A4 PDF. |
 | [`uipack-design`](skills/uipack-design/SKILL.md) | Route UiPack work (pages, decks, diagrams, copy, site specs, reviews) to the skills shipped inside the installed uipack. |
@@ -190,7 +190,7 @@ _How replies, briefs and documents read, and getting any work reviewed._
 
 | Skill | Does |
 |---|---|
-| [`council`](skills/council/SKILL.md) | Use only when the user asks to run a "council" or to "hill climb", "hill-climb" or "hillclimb" a deliverable (UI, code, draft, plan, design). A bare command targets the latest deliverable. Fresh reviewers score against references, then fixes and rescoring repeat up to 3 rounds (default target 8/10 on every metric with every constraint met). Do not use for questions about the skill, explaining or implementing hill climbing algorithms, outdoor climbs, routine edits, ordinary PR reviews or feedback about agent behaviour (feedback-loop). |
+| [`council`](skills/council/SKILL.md) | Use only when the user asks to run a "council" or to "hill climb", "hill-climb" or "hillclimb" a deliverable (UI, code, draft, plan, design). A bare command targets the latest deliverable. Use benchmarks for measurable goals, fresh reviewers for judgment, or both for mixed goals. Do not use for questions about the skill, explaining or implementing hill climbing algorithms, outdoor climbs, routine edits, ordinary PR reviews or feedback about agent behaviour (feedback-loop). |
 | [`write-a-brief`](rarely-used/write-a-brief/SKILL.md) _(rarely used)_ | Write or tighten a one-to-two-page meeting brief for a professional (contractor, consultant, doctor, vendor), including what to ask about their quote. Use for "meeting brief", "prep doc", "questions to ask", "check this quote", or fixing a brief that is too long or AI-sounding; not for email drafts or general notes. |
 | [`markdown-to-pdf`](rarely-used/markdown-to-pdf/SKILL.md) _(rarely used)_ | Convert a markdown note into a verified, print-ready A4 PDF. Use for printable notes, meeting handouts, or rebuilding generated PDFs; not for editing existing PDFs or building a LaTeX document. |
 

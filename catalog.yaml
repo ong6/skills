@@ -12,7 +12,7 @@ skill_summaries:
   markdown-to-pdf: Turn a Markdown note into a checked, print-ready A4 PDF.
   feedback-loop: Record feedback and patch the skill or rule that caused it in the same session.
   repo-cleanup: Clean up what agents read in a repo (manuals, skill descriptions, hooks, READMEs) so sessions load less; routine runs cover what changed since the last pass.
-  council: Hill climb a deliverable with fresh reviewers, fixes and rescoring against a fixed rubric.
+  council: Hill climb a deliverable using benchmarks, fresh reviewers or both. Keep verified improvements.
   save-video: File a YouTube video as a searchable note with takeaways, category and tags.
   datastore: Keep structured records as append-only JSONL with a local SQLite cache for SQL.
   write-a-brief: Write or tighten a one-to-two-page brief for a meeting with a professional, quotes included.

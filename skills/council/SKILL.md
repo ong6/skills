@@ -3,19 +3,63 @@ name: council
 description: >-
   Use only when the user asks to run a "council" or to "hill climb", "hill-climb" or "hillclimb"
   a deliverable (UI, code, draft, plan, design). A bare command targets the latest deliverable.
-  Fresh reviewers score against references, then fixes and rescoring repeat up to 3 rounds
-  (default target 8/10 on every metric with every constraint met). Do not use for questions about the
-  skill, explaining or implementing hill climbing algorithms, outdoor climbs, routine edits,
-  ordinary PR reviews or feedback about agent behaviour (feedback-loop).
+  Use benchmarks for measurable goals, fresh reviewers for judgment, or both for mixed goals.
+  Do not use for questions about the skill, explaining or implementing hill climbing algorithms,
+  outdoor climbs, routine edits, ordinary PR reviews or feedback about agent behaviour (feedback-loop).
 ---
 
 # Council
+
+## Choose the evidence
+
+- **Review** for judgment calls such as clarity, usability or visual quality. Use the reviewer
+  procedure below. A measurable side constraint alone doesn't change the goal.
+- **Benchmark** when the request names a measurable objective like lower inference latency,
+  faster rendering or more accurate tracking, or asks for benchmark mode. Use the loop below
+  instead of the panel, scores and review checklist. A reviewer vote cannot establish a gain.
+- **Both** when the goal also requires judgment or the user asks for reviewers alongside a
+  benchmark. Measure first. Run the review procedure on the best qualifying result, within the
+  same time and cost limits. Reserve attempts for review fixes. Remeasure each fix against
+  the original and check that it preserves the measured gain. Report both results on the
+  same version. Neither can waive the other.
+
+## Benchmark loop
+
+1. **Freeze the test before editing.** Record the starting version, primary metric, unit,
+   direction, target if given, smallest worthwhile change, and checks that must stay green.
+   Pin the command, workload, hardware, settings and seeds. Measure the real user path.
+   Examples include frame time at fixed resolution and image quality, request latency at fixed
+   load and output correctness, or tracking accuracy per clip with a floor for difficult clips.
+   For learned or tuned results, split by independent source (e.g. entire matches) and reserve
+   untouched data for one final comparison. Label reused data as development only.
+2. **Establish the baseline.** Verify expected outputs, work counts, errors and the bottleneck
+   before optimizing. If the metric or correct output is unclear, resolve that first.
+   For timing and throughput use benchmark-checklist when available. Alternate
+   incumbent and candidate at least five times each under matched conditions. Compare medians
+   and report ranges. Unless a noise rule was fixed up front, require the gain to exceed the
+   larger run range (max minus min). For deterministic quality, compare the same labelled cases
+   and inspect each slice. For variable quality, pair seeds and repeat to establish uncertainty.
+3. **Try one hypothesis at a time.** Default to three candidate attempts total, excluding the
+   baseline. Respect tighter time or cost limits. Review-only means assess the evidence once
+   without editing. Save the incumbent before each attempt. Keep a candidate only if it beats
+   the incumbent beyond noise, meets the minimum gain and passes every guardrail. Reject ties,
+   regressions and unknown checks. Undo only your own losing edits, preserving unrelated work.
+   Start the next attempt from the winner. Log version, hypothesis, measurements and decision.
+4. **Stop** at the target, budget, two consecutive rejected attempts, or a missing prerequisite
+   that prevents a valid comparison. If the baseline already meets the target, stop before editing.
+   Compare the selected version against the original on reserved data once where applicable.
+   If confirmation fails, retain the original. Never tune on that holdout. If evidence is missing,
+   report the result as inconclusive and name the missing check. Report the retained version,
+   before/after numbers, spread, guardrails, command, attempts and stop reason. Distinguish an
+   improvement from meeting the target. A proxy result applies only to the tested workload.
+
+## Reviewer procedure
 
 Several fresh reviewers score the work, you fix what they flag, and fresh reviewers score it
 again. Give each member a different lens and a clean context. On a single-model host these are
 the only sources of variety. Never score your own work and call it independent.
 
-## Settings
+### Settings
 
 | Setting | Default | Override when the user says |
 |---|---|---|
@@ -25,7 +69,7 @@ the only sources of variety. Never score your own work and call it independent.
 | Providers | same provider and model as the coordinator | "mix providers", "cross-model council", or user names another model |
 | Mode | review then fix between rounds | "review only" or "just score it": one round, no edits |
 
-## Procedure
+### Review rounds
 
 Copy this checklist into the reply and tick it off as you go:
 
@@ -109,7 +153,7 @@ Copy this checklist into the reply and tick it off as you go:
      and call the retained version an incomplete draft, not accepted;
    - an honest read of the result (next section).
 
-## Reading the scores honestly
+### Reading the scores honestly
 
 Council scores are model opinions, not a third-party evaluation. Feed the same evidence to the same
 model three times and you can get three different scores. A council that has seen the work improve
