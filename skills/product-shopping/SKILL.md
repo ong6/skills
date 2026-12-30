@@ -140,9 +140,15 @@ exists. In order:
    (Google Shopping, PriceSpy, PriceRunner, Idealo) and trackers (Keepa, camelcamelcamel). Stable,
    no walls, history for free.
 2. **`shop-search.py`** in this skill's base directory: `python3 <skill dir>/shop-search.py "<item>"
-   [--country SG] [--store <shopify-shop-domain>]`. No login or key. Covers Shopify shops and the
-   BuyWhere index, not Shopee, Pinduoduo or Taobao. Treat rows as leads: BuyWhere prices can be
-   months old and Shopify results can miss the asked size, so open the page before quoting.
+   [--country SG] [--store <shopify-shop-domain>]`. No login or key; covers Shopify shops and the
+   BuyWhere index. Treat rows as leads: BuyWhere prices can be months old and Shopify results can
+   miss the asked size, so open the page before quoting.
+   - Shopee, Taobao and Pinduoduo: add `--marketplaces shopee,taobao,pdd --zh "<Chinese words>"`.
+     This spends a small monthly Apify credit, so name only the sites that fit the item and search
+     once with good words. If it fails for credit or a missing token, say so and use other sources.
+   - Marketplace prices are for the cheapest option in a listing, often not the size asked for.
+     Pinduoduo rows are wholesale listings with a minimum quantity. Taobao and Pinduoduo prices
+     exclude shipping to the buyer's country.
    Then a live web search across the region's major retailers.
 3. **`web-extract`** for prices behind JS; it picks Firecrawl or a plain fetch by credit balance.
 4. **Your own logged-in session** (Playwright) where the owner has an account. Legitimate access,
