@@ -35,7 +35,7 @@ skill_summaries:
 
 
 # Skills tidy never shelves (bin/skills moves skills idle for 30 days to rarely-used/).
-pinned: [skill-search, teach, trip-planner]
+pinned: [skill-search, teach, trip-planner, product-shopping]
 
 categories:
   - key: research

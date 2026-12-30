@@ -4,7 +4,8 @@ description: >-
   Recommend what to buy, judge an item the owner is looking at in a shop (a photo of a price tag,
   shelf card or product counts), find the best legitimate price or price history for a chosen
   model, compare landed cost across countries in SGD, say where to buy it, or record what was
-  bought. Use for "which X should I get", "what kind of X should I buy", "what do I need to buy
+  bought. Use whenever the user says "shop", "shopping", "buy" or "to buy" about a product, and for
+  "which X should I get", "what kind of X should I buy", "what do I need to buy
   for X", "is X worth it", "I'm in the shop looking at X", "is this a good deal", "should I buy
   this overseas", "where can I buy X", "I bought X", "reconcile what I bought today". Not for:
   property (evaluate-condo), tidying shopping notes, brokers or investments.
@@ -138,7 +139,11 @@ exists. In order:
 1. **Official / aggregator data**: retailer or brand API, product feed, RSS, sitemap; aggregators
    (Google Shopping, PriceSpy, PriceRunner, Idealo) and trackers (Keepa, camelcamelcamel). Stable,
    no walls, history for free.
-2. **Live web search** across the region's major retailers.
+2. **`shop-search.py`** in this skill's base directory: `python3 <skill dir>/shop-search.py "<item>"
+   [--country SG] [--store <shopify-shop-domain>]`. No login or key. Covers Shopify shops and the
+   BuyWhere index, not Shopee, Pinduoduo or Taobao. Treat rows as leads: BuyWhere prices can be
+   months old and Shopify results can miss the asked size, so open the page before quoting.
+   Then a live web search across the region's major retailers.
 3. **`web-extract`** for prices behind JS; it picks Firecrawl or a plain fetch by credit balance.
 4. **Your own logged-in session** (Playwright) where the owner has an account. Legitimate access,
    not evasion.
